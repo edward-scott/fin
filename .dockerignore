@@ -1,0 +1,13 @@
+.git
+lmt/
+book/
+fin
+*.db
+*.db-shm
+*.db-wal
+*.png
+mermaid.min.js
+mermaid-init.js
+web/node_modules/
+web/vendor/
+internal/static/dist/

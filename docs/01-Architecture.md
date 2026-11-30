@@ -110,7 +110,7 @@ CHAPTERS := \
 	docs/06-Frontend-UI-and-Packaging.md \
 	docs/07-Application-Entry-and-Tests.md
 
-.PHONY: all tangle assets build test run weave verify-tangle clean
+.PHONY: all tangle assets build test run weave docker verify-tangle clean
 
 all: tangle assets build
 
@@ -143,6 +143,10 @@ run: build
 # Weave the literate documentation into HTML and PDF via nix-shell + mdBook
 weave:
 	nix-shell -p mdbook mdbook-mermaid mdbook-pdf --run "mdbook-mermaid install . && mdbook build"
+
+# Build the multi-stage Docker image
+docker:
+	docker build -t fin:latest .
 
 # Verify that tangling emits zero warnings and is deterministic
 verify-tangle: $(LMT)
@@ -183,6 +187,72 @@ Compiled binaries, local SQLite databases, `node_modules`, and generated fronten
 *.db-wal
 
 # Frontend dependencies and build output
+web/node_modules/
+web/vendor/
+internal/static/dist/
+```
+
+---
+
+## 1.6 Container Packaging (`Dockerfile` & `.dockerignore`)
+
+Because Fin uses pure-Go SQLite (`modernc.org/sqlite`, requiring no CGO) and embeds all bundled frontend assets via `//go:embed`, a three-stage `Dockerfile` builds a lean, non-root container image:
+
+1. **Stage 1 (`assets`)**: Installs UI5 Web Components, `<google-chart>`, and `esbuild`, downloads Datastar `v1.0.5`, and outputs the minified ES bundle into `internal/static/dist/`.
+2. **Stage 2 (`builder`)**: Compiles a static `CGO_ENABLED=0` Go binary (`-ldflags="-s -w"`) with the bundled frontend assets embedded directly inside.
+3. **Stage 3 (runtime)**: Minimal Alpine Linux image running as a non-root `fin` user, listening on `0.0.0.0:8080`, storing the SQLite database in the `/data` volume, and bundling `testdata/` so sample statements remain available for evaluation.
+
+```dockerfile Dockerfile
+# Stage 1: Bundle Datastar v1, UI5 Web Components, and Google Chart via esbuild
+FROM node:20-alpine AS assets
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/build.mjs ./
+COPY web/src ./src
+RUN node build.mjs
+
+# Stage 2: Build static self-contained Go binary with embedded assets
+FROM golang:1.26-alpine AS builder
+WORKDIR /src
+ENV CGO_ENABLED=0 GOTOOLCHAIN=auto
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY --from=assets /src/internal/static/dist ./internal/static/dist
+RUN go build -trimpath -ldflags="-s -w" -o /out/fin ./cmd/fin
+
+# Stage 3: Minimal non-root runtime image
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata \
+ && addgroup -S fin && adduser -S -G fin fin \
+ && mkdir -p /data /app/testdata \
+ && chown -R fin:fin /data /app
+
+COPY --from=builder /out/fin /usr/local/bin/fin
+COPY --chown=fin:fin testdata /app/testdata
+
+USER fin
+WORKDIR /app
+EXPOSE 8080
+VOLUME ["/data"]
+
+ENTRYPOINT ["/usr/local/bin/fin"]
+CMD ["-addr", "0.0.0.0:8080", "-db", "/data/fin.db", "-samples", "/app/testdata"]
+```
+
+```text .dockerignore
+.git
+lmt/
+book/
+fin
+*.db
+*.db-shm
+*.db-wal
+*.png
+mermaid.min.js
+mermaid-init.js
 web/node_modules/
 web/vendor/
 internal/static/dist/
