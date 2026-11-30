@@ -1,0 +1,259 @@
+:root {
+  --fin-bg: #f5f6f7;
+  --fin-surface: #ffffff;
+  --fin-border: #d9e0e6;
+  --fin-text: #1d2d3e;
+  --fin-muted: #556b82;
+  --fin-accent: #0a6ed1;
+  --fin-positive: #107e3e;
+  --fin-negative: #bb0000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "72", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--fin-bg);
+  color: var(--fin-text);
+  line-height: 1.45;
+}
+
+.fin-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 3rem;
+}
+
+.fin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--fin-surface);
+  border-bottom: 1px solid var(--fin-border);
+}
+
+.fin-nav-spacer {
+  flex: 1;
+}
+
+.fin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--fin-surface);
+  border: 1px solid var(--fin-border);
+  border-radius: 0.75rem;
+}
+
+.fin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fin-field label,
+.fin-field ui5-label {
+  font-size: 0.78rem;
+  color: var(--fin-muted);
+  font-weight: 600;
+}
+
+.fin-date-input,
+.fin-native-select,
+.fin-native-input,
+.fin-color-input {
+  height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid #89919a;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: var(--fin-text);
+  font-size: 0.875rem;
+}
+
+.fin-color-input {
+  width: 3.2rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.fin-flash {
+  margin-bottom: 1rem;
+}
+
+.fin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+
+.fin-kpi-body {
+  padding: 0.9rem 1rem 1rem;
+}
+
+.fin-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 0.15rem 0;
+}
+
+.fin-kpi-sub {
+  font-size: 0.8rem;
+  color: var(--fin-muted);
+}
+
+.fin-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.fin-chart-box {
+  padding: 0.5rem 1rem 1rem;
+  min-height: 320px;
+}
+
+.fin-chart-box google-chart {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.fin-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .fin-two-col,
+  .fin-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fin-card-body {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.fin-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fin-spend {
+  color: var(--fin-text);
+  font-weight: 600;
+}
+
+.fin-credit {
+  color: var(--fin-positive);
+  font-weight: 600;
+}
+
+.fin-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 0.45rem;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.fin-tree-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fin-tree-link {
+  background: none;
+  border: none;
+  padding: 0.15rem 0.25rem;
+  color: var(--fin-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 0.25rem;
+}
+
+.fin-tree-link:hover {
+  text-decoration: underline;
+  background: rgba(10, 110, 209, 0.08);
+}
+
+.fin-row-selected {
+  background-color: rgba(10, 110, 209, 0.09);
+}
+
+.fin-table-wrap {
+  overflow-x: auto;
+}
+
+.fin-split-card {
+  margin-bottom: 1rem;
+  border: 2px solid var(--fin-accent);
+  border-radius: 0.75rem;
+}
+
+.fin-split-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.fin-actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.fin-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.fin-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--fin-muted);
+}
+
+.fin-transfer-row {
+  opacity: 0.65;
+}
+
+.fin-muted {
+  color: var(--fin-muted);
+  font-size: 0.82rem;
+}
+
+.fin-upload-box {
+  border: 2px dashed var(--fin-border);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  background: #fafbfc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}

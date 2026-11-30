@@ -1,0 +1,110 @@
+//line docs/07-Application-Entry-and-Tests.md:358
+package web_test
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/andybalholm/brotli"
+
+	"fin/internal/store"
+	"fin/internal/web"
+)
+
+func readBrotliBody(t *testing.T, resp *http.Response) string {
+	t.Helper()
+	if got := resp.Header.Get("Content-Encoding"); got != "br" {
+		t.Fatalf("expected Content-Encoding: br, got %q", got)
+	}
+	raw, err := io.ReadAll(brotli.NewReader(resp.Body))
+	if err != nil {
+		t.Fatalf("brotli decompress failed: %v", err)
+	}
+	return string(raw)
+}
+
+func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.OpenSQLite(":memory:")
+	if err != nil {
+		t.Fatalf("OpenSQLite: %v", err)
+	}
+	defer st.Close()
+	if err := st.SeedDefaultCategories(ctx); err != nil {
+		t.Fatalf("SeedDefaultCategories: %v", err)
+	}
+
+	srv, err := web.NewServer(st, "../../testdata")
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	// Disable automatic decompression in Go's http.Client so we can assert Content-Encoding: br explicitly.
+	client := &http.Client{
+		Transport: &http.Transport{DisableCompression: true},
+	}
+
+	// 1. Initial GET / with Brotli
+	req, _ := http.NewRequest("GET", ts.URL+"/", nil)
+	req.Header.Set("Accept-Encoding", "br")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("GET /: %v", err)
+	}
+	body := readBrotliBody(t, resp)
+	resp.Body.Close()
+
+	if !strings.Contains(body, `id="app"`) || !strings.Contains(body, `<ui5-shellbar`) {
+		t.Fatalf("initial HTML missing expected Fin UI5 shell")
+	}
+
+	// 2. Datastar SSE POST /categories (full-page Brotli morph)
+	catPayload := `{"tab":"categories","newCatName":"Veterinary","newCatParentId":0,"newCatColor":"#cc3300"}`
+	reqCat, _ := http.NewRequest("POST", ts.URL+"/categories", strings.NewReader(catPayload))
+	reqCat.Header.Set("Accept-Encoding", "br")
+	reqCat.Header.Set("Content-Type", "application/json")
+	reqCat.Header.Set("Datastar-Request", "true")
+	respCat, err := client.Do(reqCat)
+	if err != nil {
+		t.Fatalf("POST /categories: %v", err)
+	}
+	sseText := readBrotliBody(t, respCat)
+	respCat.Body.Close()
+
+	if ct := respCat.Header.Get("Content-Type"); !strings.Contains(ct, "text/event-stream") {
+		t.Fatalf("expected text/event-stream, got %q", ct)
+	}
+	if !strings.Contains(sseText, "event: datastar-patch-elements") || !strings.Contains(sseText, "Veterinary") {
+		t.Fatalf("expected full-page Datastar SSE patch containing new category, got:\n%s", sseText[:min(500, len(sseText))])
+	}
+
+	// 3. Multipart CSV upload via POST /import
+	var formBuf bytes.Buffer
+	mw := multipart.NewWriter(&formBuf)
+	fw, _ := mw.CreateFormFile("csvfile", "amex.csv")
+	_, _ = fw.Write([]byte("Date,Description,Amount\n14/02/2026,PRET A MANGER,3.80\n"))
+	mw.Close()
+
+	reqImp, _ := http.NewRequest("POST", ts.URL+"/import", &formBuf)
+	reqImp.Header.Set("Accept-Encoding", "br")
+	reqImp.Header.Set("Content-Type", mw.FormDataContentType())
+	reqImp.Header.Set("Datastar-Request", "true")
+	respImp, err := client.Do(reqImp)
+	if err != nil {
+		t.Fatalf("POST /import: %v", err)
+	}
+	impSSE := readBrotliBody(t, respImp)
+	respImp.Body.Close()
+
+	if !strings.Contains(impSSE, "Imported 1 new transactions") {
+		t.Fatalf("expected import confirmation in SSE morph, got:\n%s", impSSE[:min(500, len(impSSE))])
+	}
+}

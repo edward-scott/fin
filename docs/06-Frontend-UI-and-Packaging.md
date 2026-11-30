@@ -1,0 +1,1267 @@
+[← Chapter 5: Web Server, Datastar & Brotli](05-Web-Server-and-Datastar.md) | [Contents](../README.md) | [Next: Application Entry Point & Test Suite →](07-Application-Entry-and-Tests.md)
+
+# Chapter 6: Frontend UI & Asset Packaging
+
+This chapter implements Fin's browser layer using **UI5 Web Components** (SAP Horizon theme), **Google Chart Web Components** (`<google-chart>`), and **Datastar v1**, packaged with **`esbuild`** and embedded directly into the Go binary via `//go:embed`.
+
+---
+
+## 6.1 Datastar's Frontend Packaging Approach
+
+Rather than shipping unbundled ES-module import maps that trigger dozens of fragile CDN requests for UI5's internal modules and theme JSON files, we adopt Datastar's recommended packaging workflow:
+
+1. Declare our web component packages (`@ui5/webcomponents`, `@ui5/webcomponents-fiori`, `@ui5/webcomponents-icons`, `@google-web-components/google-chart`) and `esbuild` in `web/package.json`.
+2. Fetch and pin the official **Datastar v1.0.5** runtime (`bundles/datastar.js`) into `web/vendor/datastar.js` inside our build script `web/build.mjs`, then bundle everything with `esbuild` (ESM output with code-splitting enabled so UI5's dynamic theme/i18n chunks resolve cleanly) into `internal/static/dist/`.
+3. Embed `internal/static/dist/` into the Go binary with `//go:embed all:dist` and serve it through our Brotli HTTP middleware.
+
+```json web/package.json
+{
+  "name": "fin-web-assets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@google-web-components/google-chart": "^5.1.0",
+    "@ui5/webcomponents": "^2.29.0",
+    "@ui5/webcomponents-fiori": "^2.29.0",
+    "@ui5/webcomponents-icons": "^2.29.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
+```
+
+### The `esbuild` Packaging Script
+
+`web/build.mjs` ensures `web/vendor/datastar.js` (Datastar v1.0.5) is present, cleans `../internal/static/dist`, and invokes `esbuild` to bundle both JavaScript and CSS.
+
+```js web/build.mjs
+import * as esbuild from "esbuild";
+import fs from "node:fs";
+import path from "node:path";
+
+const DATASTAR_VERSION = "v1.0.5";
+const DATASTAR_URL = `https://cdn.jsdelivr.net/gh/starfederation/datastar@${DATASTAR_VERSION}/bundles/datastar.js`;
+const vendorDir = path.resolve("vendor");
+const datastarFile = path.join(vendorDir, "datastar.js");
+const outDir = path.resolve("../internal/static/dist");
+
+async function ensureDatastar() {
+  if (fs.existsSync(datastarFile) && fs.statSync(datastarFile).size > 1000) {
+    return;
+  }
+  fs.mkdirSync(vendorDir, { recursive: true });
+  console.log(`Downloading Datastar ${DATASTAR_VERSION} from ${DATASTAR_URL}...`);
+  const res = await fetch(DATASTAR_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Datastar bundle: HTTP ${res.status}`);
+  }
+  const text = await res.text();
+  fs.writeFileSync(datastarFile, text, "utf8");
+}
+
+await ensureDatastar();
+
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+await esbuild.build({
+  entryPoints: {
+    app: "src/main.js",
+    styles: "src/styles.css",
+  },
+  outdir: outDir,
+  bundle: true,
+  splitting: true,
+  format: "esm",
+  minify: true,
+  sourcemap: false,
+  target: ["es2022"],
+  logLevel: "info",
+});
+
+console.log(`Bundled Fin frontend assets into ${outDir}`);
+```
+
+---
+
+## 6.2 Client Entrypoint: UI5 Web Components, Google Charts & Datastar
+
+We import **only** the UI5 Web Components and icons actually used by Fin so `esbuild` keeps the bundle lean. A tiny `MutationObserver` watches `<google-chart>` elements so that whenever Datastar's morph engine updates their `data` or `options` attributes—or when the browser window resizes—each chart smoothly redraws.
+
+```js web/src/main.js
+// Datastar v1 reactive hypermedia runtime
+import "../vendor/datastar.js";
+
+// UI5 Web Components core theming & assets (SAP Horizon)
+import { setTheme } from "@ui5/webcomponents-base/dist/config/Theme.js";
+import "@ui5/webcomponents/dist/Assets.js";
+import "@ui5/webcomponents-fiori/dist/Assets.js";
+
+// UI5 Fiori & Core Web Components used in Fin
+import "@ui5/webcomponents-fiori/dist/ShellBar.js";
+import "@ui5/webcomponents/dist/Button.js";
+import "@ui5/webcomponents/dist/Card.js";
+import "@ui5/webcomponents/dist/CardHeader.js";
+import "@ui5/webcomponents/dist/CheckBox.js";
+import "@ui5/webcomponents/dist/Icon.js";
+import "@ui5/webcomponents/dist/Input.js";
+import "@ui5/webcomponents/dist/Label.js";
+import "@ui5/webcomponents/dist/MessageStrip.js";
+import "@ui5/webcomponents/dist/Option.js";
+import "@ui5/webcomponents/dist/Panel.js";
+import "@ui5/webcomponents/dist/Select.js";
+import "@ui5/webcomponents/dist/Table.js";
+import "@ui5/webcomponents/dist/TableHeaderRow.js";
+import "@ui5/webcomponents/dist/TableHeaderCell.js";
+import "@ui5/webcomponents/dist/TableRow.js";
+import "@ui5/webcomponents/dist/TableCell.js";
+import "@ui5/webcomponents/dist/Tag.js";
+import "@ui5/webcomponents/dist/Title.js";
+
+// UI5 Icons
+import "@ui5/webcomponents-icons/dist/bar-chart.js";
+import "@ui5/webcomponents-icons/dist/list.js";
+import "@ui5/webcomponents-icons/dist/tree.js";
+import "@ui5/webcomponents-icons/dist/action-settings.js";
+import "@ui5/webcomponents-icons/dist/upload.js";
+import "@ui5/webcomponents-icons/dist/split.js";
+import "@ui5/webcomponents-icons/dist/add.js";
+import "@ui5/webcomponents-icons/dist/delete.js";
+import "@ui5/webcomponents-icons/dist/edit.js";
+import "@ui5/webcomponents-icons/dist/filter.js";
+import "@ui5/webcomponents-icons/dist/refresh.js";
+import "@ui5/webcomponents-icons/dist/accept.js";
+import "@ui5/webcomponents-icons/dist/decline.js";
+import "@ui5/webcomponents-icons/dist/money-bills.js";
+
+// Google Chart Web Component
+import "@google-web-components/google-chart";
+
+setTheme("sap_horizon");
+
+// Redraw Google Charts on viewport resize so they stay crisp inside responsive UI5 cards.
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    document.querySelectorAll("google-chart").forEach((chart) => {
+      if (typeof chart.redraw === "function") {
+        chart.redraw();
+      }
+    });
+  }, 150);
+});
+```
+
+---
+
+## 6.3 SAP Horizon Layout & Styling
+
+The stylesheet aligns with SAP Horizon design tokens (clean neutral canvas `#f5f6f7`, crisp elevation cards, tabular financial numerals `font-variant-numeric: tabular-nums`, and color swatches for categories).
+
+```css web/src/styles.css
+:root {
+  --fin-bg: #f5f6f7;
+  --fin-surface: #ffffff;
+  --fin-border: #d9e0e6;
+  --fin-text: #1d2d3e;
+  --fin-muted: #556b82;
+  --fin-accent: #0a6ed1;
+  --fin-positive: #107e3e;
+  --fin-negative: #bb0000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "72", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--fin-bg);
+  color: var(--fin-text);
+  line-height: 1.45;
+}
+
+.fin-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 3rem;
+}
+
+.fin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--fin-surface);
+  border-bottom: 1px solid var(--fin-border);
+}
+
+.fin-nav-spacer {
+  flex: 1;
+}
+
+.fin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--fin-surface);
+  border: 1px solid var(--fin-border);
+  border-radius: 0.75rem;
+}
+
+.fin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fin-field label,
+.fin-field ui5-label {
+  font-size: 0.78rem;
+  color: var(--fin-muted);
+  font-weight: 600;
+}
+
+.fin-date-input,
+.fin-native-select,
+.fin-native-input,
+.fin-color-input {
+  height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid #89919a;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: var(--fin-text);
+  font-size: 0.875rem;
+}
+
+.fin-color-input {
+  width: 3.2rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+.fin-flash {
+  margin-bottom: 1rem;
+}
+
+.fin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+
+.fin-kpi-body {
+  padding: 0.9rem 1rem 1rem;
+}
+
+.fin-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 0.15rem 0;
+}
+
+.fin-kpi-sub {
+  font-size: 0.8rem;
+  color: var(--fin-muted);
+}
+
+.fin-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.fin-chart-box {
+  padding: 0.5rem 1rem 1rem;
+  min-height: 320px;
+}
+
+.fin-chart-box google-chart {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.fin-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .fin-two-col,
+  .fin-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fin-card-body {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.fin-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fin-spend {
+  color: var(--fin-text);
+  font-weight: 600;
+}
+
+.fin-credit {
+  color: var(--fin-positive);
+  font-weight: 600;
+}
+
+.fin-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 0.45rem;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.fin-tree-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fin-tree-link {
+  background: none;
+  border: none;
+  padding: 0.15rem 0.25rem;
+  color: var(--fin-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 0.25rem;
+}
+
+.fin-tree-link:hover {
+  text-decoration: underline;
+  background: rgba(10, 110, 209, 0.08);
+}
+
+.fin-row-selected {
+  background-color: rgba(10, 110, 209, 0.09);
+}
+
+.fin-table-wrap {
+  overflow-x: auto;
+}
+
+.fin-split-card {
+  margin-bottom: 1rem;
+  border: 2px solid var(--fin-accent);
+  border-radius: 0.75rem;
+}
+
+.fin-split-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.fin-actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.fin-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.fin-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--fin-muted);
+}
+
+.fin-transfer-row {
+  opacity: 0.65;
+}
+
+.fin-muted {
+  color: var(--fin-muted);
+  font-size: 0.82rem;
+}
+
+.fin-upload-box {
+  border: 2px dashed var(--fin-border);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  background: #fafbfc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+```
+
+---
+
+## 6.4 Embedding Compiled Assets into Go
+
+`internal/static/static.go` embeds everything `esbuild` writes into `internal/static/dist/` so the resulting `./fin` executable needs zero external static files on disk.
+
+```go internal/static/static.go
+package static
+
+import (
+	"embed"
+	"io/fs"
+	"net/http"
+)
+
+//go:embed all:dist
+var distFS embed.FS
+
+// HTTPFileSystem exposes the embedded esbuild output directory for http.FileServer.
+func HTTPFileSystem() http.FileSystem {
+	sub, err := fs.Sub(distFS, "dist")
+	if err != nil {
+		panic("embedded static dist missing: " + err.Error())
+	}
+	return http.FS(sub)
+}
+```
+
+---
+
+## 6.5 Server-Rendered HTML Templates
+
+### Outer Document Shell (`layout.html`)
+
+The outer shell loads our single embedded stylesheet (`/static/styles.css`) and ES module bundle (`/static/app.js`), initializes Datastar signals via `data-signals`, and includes `app.html`.
+
+```html internal/web/templates/layout.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fin — Literate Personal Finance</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  {{template "app.html" .}}
+</body>
+</html>
+```
+
+### Complete Regenerated Application Shell (`app.html`)
+
+Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. Because Brotli compresses the HTML stream heavily and Datastar morphs DOM nodes in place, every KPI card, UI5 table, category tree, split editor, and `<google-chart>` remains permanently synchronized.
+
+```html internal/web/templates/app.html
+<div id="app" data-signals__ifmissing="{{.SignalsJSON}}">
+  <ui5-shellbar
+    id="fin-shellbar"
+    primary-title="Fin"
+    secondary-title="Personal Finance · Lloyds &amp; Amex · Datastar + Brotli">
+  </ui5-shellbar>
+
+  <nav class="fin-nav">
+    <ui5-button
+      id="nav-dashboard"
+      accessible-role="Button"
+      icon="bar-chart"
+      design="{{if eq .Signals.Tab "dashboard"}}Emphasized{{else}}Transparent{{end}}"
+      data-on:click="$tab = 'dashboard'; @get('/app')">
+      Dashboard &amp; Reports
+    </ui5-button>
+    <ui5-button
+      id="nav-transactions"
+      accessible-role="Button"
+      icon="list"
+      design="{{if eq .Signals.Tab "transactions"}}Emphasized{{else}}Transparent{{end}}"
+      data-on:click="$tab = 'transactions'; @get('/app')">
+      Transactions ({{len .Transactions}})
+    </ui5-button>
+    <ui5-button
+      id="nav-categories"
+      accessible-role="Button"
+      icon="tree"
+      design="{{if eq .Signals.Tab "categories"}}Emphasized{{else}}Transparent{{end}}"
+      data-on:click="$tab = 'categories'; @get('/app')">
+      Categories ({{len .Categories}})
+    </ui5-button>
+    <ui5-button
+      id="nav-rules"
+      accessible-role="Button"
+      icon="action-settings"
+      design="{{if eq .Signals.Tab "rules"}}Emphasized{{else}}Transparent{{end}}"
+      data-on:click="$tab = 'rules'; @get('/app')">
+      Rules ({{len .Rules}})
+    </ui5-button>
+    <ui5-button
+      id="nav-import"
+      accessible-role="Button"
+      icon="upload"
+      design="{{if eq .Signals.Tab "import"}}Emphasized{{else}}Transparent{{end}}"
+      data-on:click="$tab = 'import'; @get('/app')">
+      Import CSV
+    </ui5-button>
+
+    <div class="fin-nav-spacer"></div>
+    {{if gt .Report.UncategorizedCount 0}}
+    <ui5-tag id="nav-uncat-tag" design="Set2" color-scheme="2">
+      {{.Report.UncategorizedCount}} Uncategorized
+    </ui5-tag>
+    {{end}}
+  </nav>
+
+  <main class="fin-page">
+    {{if .Flash}}
+    <div id="fin-flash" class="fin-flash">
+      <ui5-message-strip id="fin-flash-strip-{{.RenderSeq}}" design="{{.Flash.Design}}" hide-close-button>
+        {{.Flash.Text}}
+      </ui5-message-strip>
+    </div>
+    {{end}}
+
+    <<<template global filter bar>>>
+
+    {{if eq .Signals.Tab "dashboard"}}
+    <div id="view-dashboard">
+      <<<template dashboard view>>>
+    </div>
+    {{else if eq .Signals.Tab "transactions"}}
+    <div id="view-transactions">
+      <<<template transactions view>>>
+    </div>
+    {{else if eq .Signals.Tab "categories"}}
+    <div id="view-categories">
+      <<<template categories view>>>
+    </div>
+    {{else if eq .Signals.Tab "rules"}}
+    <div id="view-rules">
+      <<<template rules view>>>
+    </div>
+    {{else if eq .Signals.Tab "import"}}
+    <div id="view-import">
+      <<<template import view>>>
+    </div>
+    {{end}}
+  </main>
+</div>
+```
+
+### Global Filter Bar
+
+Displayed on Dashboard and Transactions views so the user can slice reports and ledger entries by date range, account, or category subtree.
+
+```html "template global filter bar"
+{{if or (eq .Signals.Tab "dashboard") (eq .Signals.Tab "transactions")}}
+<section class="fin-filter-bar">
+  <div class="fin-field">
+    <ui5-label for="filter-from">From Date</ui5-label>
+    <input id="filter-from" type="date" class="fin-date-input"
+      data-bind="dateFrom"
+      data-on:change="@get('/app')" />
+  </div>
+
+  <div class="fin-field">
+    <ui5-label for="filter-to">To Date</ui5-label>
+    <input id="filter-to" type="date" class="fin-date-input"
+      data-bind="dateTo"
+      data-on:change="@get('/app')" />
+  </div>
+
+  <div class="fin-field">
+    <ui5-label for="filter-account">Account</ui5-label>
+    <select id="filter-account" class="fin-native-select"
+      data-bind="accountId"
+      data-on:change="@get('/app')">
+      <option value="0" {{if eqInt64 0 .Signals.AccountID}}selected{{end}}>All Accounts</option>
+      {{range .Accounts}}
+      <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.AccountID}}selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+  </div>
+
+  <div class="fin-field">
+    <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
+    <select id="filter-category" class="fin-native-select"
+      data-bind="categoryId"
+      data-on:change="@get('/app')">
+      <option value="0" {{if eqInt64 0 .Signals.CategoryID}}selected{{end}}>All Categories (Top-Level)</option>
+      {{range .Report.CategoryOptions}}
+      <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.CategoryID}}selected{{end}}>{{.FullPath}}</option>
+      {{end}}
+    </select>
+  </div>
+
+  {{if eq .Signals.Tab "transactions"}}
+  <div class="fin-field">
+    <ui5-label for="filter-search">Search Description</ui5-label>
+    <input id="filter-search" type="search" class="fin-native-input"
+      placeholder="e.g. Tesco, Octopus..."
+      data-bind="search"
+      data-on:input__debounce.250ms="@get('/app')" />
+  </div>
+  <ui5-checkbox
+    text="Uncategorized only"
+    {{if .Signals.UncategorizedOnly}}checked{{end}}
+    data-on:change="$uncategorizedOnly = evt.target.checked; @get('/app')">
+  </ui5-checkbox>
+  <ui5-checkbox
+    text="Show transfers"
+    {{if .Signals.IncludeTransfers}}checked{{end}}
+    data-on:change="$includeTransfers = evt.target.checked; @get('/app')">
+  </ui5-checkbox>
+  {{end}}
+
+  <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; @get('/app')">
+    Reset Filters
+  </ui5-button>
+</section>
+{{end}}
+```
+
+### Dashboard & Reports View (KPIs, Google Charts, Tree Roll-Up & Itemized Costs)
+
+```html "template dashboard view"
+{{if and (eq (len .Accounts) 0) (eq .Report.TotalSpendPence 0) (eq .Report.TotalCreditsPence 0)}}
+<ui5-card>
+  <ui5-card-header slot="header" title-text="Welcome to Fin" subtitle-text="Import your Lloyds Bank or American Express UK CSV statements to get started"></ui5-card-header>
+  <div class="fin-card-body">
+    <p>No transactions have been imported yet. Upload a CSV export or load our realistic UK sample dataset (Lloyds Current Account + American Express UK) to explore tree roll-ups, splits, rules, and Google Charts.</p>
+    <div class="fin-actions-inline">
+      <ui5-button design="Emphasized" icon="upload" data-on:click="$tab = 'import'; @get('/app')">
+        Go to CSV Import
+      </ui5-button>
+      <ui5-button design="Default" icon="money-bills" data-on:click="@post('/import/sample')">
+        Load Sample UK Statements
+      </ui5-button>
+    </div>
+  </div>
+</ui5-card>
+{{else}}
+
+<section class="fin-kpi-grid">
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="Total Spending" subtitle-text="Excludes transfers"></ui5-card-header>
+    <div class="fin-kpi-body">
+      <div class="fin-kpi-value">{{gbp .Report.TotalSpendPence}}</div>
+      <div class="fin-kpi-sub">Gross outflows across filtered accounts</div>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="Credits &amp; Income" subtitle-text="Salary, refunds &amp; inflows"></ui5-card-header>
+    <div class="fin-kpi-body">
+      <div class="fin-kpi-value fin-credit">{{gbp .Report.TotalCreditsPence}}</div>
+      <div class="fin-kpi-sub">Net spend: {{gbp .Report.NetSpendPence}}</div>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="Uncategorized" subtitle-text="Needs classification"></ui5-card-header>
+    <div class="fin-kpi-body">
+      <div class="fin-kpi-value">{{gbp .Report.UncategorizedPence}}</div>
+      <div class="fin-kpi-sub">{{.Report.UncategorizedCount}} transaction(s)</div>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="Transfers Excluded" subtitle-text="Avoids double-counting"></ui5-card-header>
+    <div class="fin-kpi-body">
+      <div class="fin-kpi-value">{{gbp .Report.TransfersPence}}</div>
+      <div class="fin-kpi-sub">{{.Report.TransfersCount}} transfer entry(s)</div>
+    </div>
+  </ui5-card>
+</section>
+
+<section class="fin-charts-grid">
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="{{.Report.PieChartTitle}}" subtitle-text="Click any category in the table below to drill down"></ui5-card-header>
+    <div class="fin-chart-box">
+      <google-chart
+        id="fin-pie-chart-{{.RenderSeq}}"
+        type="pie"
+        {{jsonAttr "data" .Report.PieChartDataJSON}}
+        {{jsonAttr "options" .Report.PieChartOptionsJSON}}>
+      </google-chart>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header" title-text="Monthly Spending vs. Credits (£)" subtitle-text="Chronological totals excluding transfers"></ui5-card-header>
+    <div class="fin-chart-box">
+      <google-chart
+        id="fin-monthly-chart-{{.RenderSeq}}"
+        type="column"
+        {{jsonAttr "data" .Report.MonthlyChartDataJSON}}
+        {{jsonAttr "options" .Report.MonthlyChartOptionsJSON}}>
+      </google-chart>
+    </div>
+  </ui5-card>
+</section>
+
+<section class="fin-two-col">
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Category Tree Totals"
+      subtitle-text="Direct and rolled-up subtree costs">
+      {{if .Report.SelectedCategory}}
+      <ui5-button slot="action" design="Transparent"
+        data-on:click="$categoryId = 0; @get('/app')">
+        Show All
+      </ui5-button>
+      {{end}}
+    </ui5-card-header>
+    <div class="fin-card-body fin-table-wrap">
+      <ui5-table id="tbl-dashboard-tree-{{.RenderSeq}}" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Items</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Direct</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Subtree Total</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Share</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{range .Report.FlatTree}}
+        <ui5-table-row class="{{if eqInt64 .Category.ID $.Signals.CategoryID}}fin-row-selected{{end}}">
+          <ui5-table-cell>
+            <div class="fin-tree-cell" style="padding-left: {{indentPx .Depth}}px;">
+              <span class="fin-swatch" style="background: {{.Category.Color}};"></span>
+              <button type="button" class="fin-tree-link"
+                data-on:click="$categoryId = {{.Category.ID}}; @get('/app')">
+                {{.Category.Name}}
+              </button>
+            </div>
+          </ui5-table-cell>
+          <ui5-table-cell><span class="fin-num">{{.SubtreeCount}}</span></ui5-table-cell>
+          <ui5-table-cell><span class="fin-num">{{gbp .DirectPence}}</span></ui5-table-cell>
+          <ui5-table-cell><span class="fin-num {{if lt .SubtreePence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .SubtreePence}}</span></ui5-table-cell>
+          <ui5-table-cell><span class="fin-num">{{pct .SharePct}}</span></ui5-table-cell>
+        </ui5-table-row>
+        {{end}}
+      </ui5-table>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="{{if .Report.SelectedCategory}}Itemized Costs: {{.Report.SelectedCategory.FullPath}}{{else}}Itemized Costs: All Categorized Entries{{end}}"
+      subtitle-text="{{len .Report.SelectedItems}} line item(s) · Total: {{gbp .Report.SelectedItemsTotalPence}}">
+    </ui5-card-header>
+    <div class="fin-card-body fin-table-wrap">
+      {{if eq (len .Report.SelectedItems) 0}}
+      <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
+      {{else}}
+      <ui5-table id="tbl-dashboard-items-{{.RenderSeq}}" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{range .Report.SelectedItems}}
+        <ui5-table-row>
+          <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
+          <ui5-table-cell>
+            <div>
+              <strong>{{.Description}}</strong>
+              {{if .IsSplit}}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{{end}}
+              {{if .Memo}}<div class="fin-muted">{{.Memo}}</div>{{end}}
+              <div class="fin-muted">{{.AccountName}}</div>
+            </div>
+          </ui5-table-cell>
+          <ui5-table-cell>
+            <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>{{.CategoryPath}}
+          </ui5-table-cell>
+          <ui5-table-cell>
+            <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .AmountPence}}</span>
+          </ui5-table-cell>
+        </ui5-table-row>
+        {{end}}
+      </ui5-table>
+      {{end}}
+    </div>
+  </ui5-card>
+</section>
+{{end}}
+```
+
+### Transactions Ledger & Inline Multi-Category Split Editor
+
+```html "template transactions view"
+{{if .SplitTransaction}}
+<ui5-card class="fin-split-card">
+  <ui5-card-header slot="header"
+    title-text="Split Transaction Across Categories"
+    subtitle-text="{{.SplitTransaction.TxDate}} · {{.SplitTransaction.Description}} · Total: {{gbp .SplitTransaction.AmountPence}}">
+    <ui5-button slot="action" design="Transparent" icon="decline"
+      data-on:click="@post('/transactions/split/close')">
+      Close
+    </ui5-button>
+  </ui5-card-header>
+  <div class="fin-card-body">
+    {{range $i, $row := .Signals.SplitRows}}
+    <div class="fin-split-row">
+      <select class="fin-native-select"
+        data-on:change="$splitRows[{{$i}}].categoryId = Number(evt.target.value)">
+        <option value="0">-- Choose category --</option>
+        {{range $.Report.CategoryOptions}}
+        <option value="{{.ID}}" {{if eqInt64 .ID $row.CategoryID}}selected{{end}}>{{.FullPath}}</option>
+        {{end}}
+      </select>
+
+      <input type="text" class="fin-native-input fin-num"
+        placeholder="0.00"
+        value="{{$row.Amount}}"
+        data-on:input="$splitRows[{{$i}}].amount = evt.target.value" />
+
+      <input type="text" class="fin-native-input"
+        placeholder="Optional item memo (e.g. cleaning supplies)"
+        value="{{$row.Memo}}"
+        data-on:input="$splitRows[{{$i}}].memo = evt.target.value" />
+
+      <ui5-button design="Transparent" icon="delete"
+        data-on:click="@post('/transactions/split/remove-row/{{$i}}')">
+      </ui5-button>
+    </div>
+    {{end}}
+
+    <div class="fin-actions-inline" style="margin-top: 0.75rem;">
+      <ui5-button design="Default" icon="add"
+        data-on:click="@post('/transactions/split/add-row')">
+        Add Split Line
+      </ui5-button>
+      <ui5-button design="Emphasized" icon="accept"
+        data-on:click="@post('/transactions/split/save')">
+        Save Split Allocations
+      </ui5-button>
+      <span class="fin-muted">
+        Target total: <strong>{{gbp .SplitTransaction.AmountPence}}</strong>
+        (split lines must sum to the exact penny).
+      </span>
+    </div>
+  </div>
+</ui5-card>
+{{end}}
+
+<ui5-card>
+  <ui5-card-header slot="header"
+    title-text="Transactions Ledger"
+    subtitle-text="Assign categories inline, split receipts across categories, or mark inter-account transfers">
+    <ui5-button slot="action" design="Default" icon="action-settings"
+      data-on:click="@post('/rules/apply')">
+      Apply Rules to Uncategorized
+    </ui5-button>
+  </ui5-card-header>
+  <div class="fin-card-body fin-table-wrap">
+    {{if eq (len .Transactions) 0}}
+    <div class="fin-empty">No transactions match the current filter.</div>
+    {{else}}
+    <ui5-table id="tbl-transactions-{{.RenderSeq}}" overflow-mode="Scroll">
+      <ui5-table-header-row slot="headerRow">
+        <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Account</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Description</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Amount</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Category / Split</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
+      </ui5-table-header-row>
+      {{range .Transactions}}
+      {{$tx := .}}
+      <ui5-table-row class="{{if .IsTransfer}}fin-transfer-row{{end}}">
+        <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
+        <ui5-table-cell>
+          <div>
+            <ui5-tag design="Set2" color-scheme="{{if eq .Institution "lloyds"}}8{{else}}6{{end}}">
+              {{upper .Institution}}
+            </ui5-tag>
+            <div class="fin-muted">{{.AccountName}}</div>
+          </div>
+        </ui5-table-cell>
+        <ui5-table-cell>
+          <div>
+            <strong>{{.Description}}</strong>
+            {{if .IsTransfer}}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{{end}}
+            {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
+          </div>
+        </ui5-table-cell>
+        <ui5-table-cell>
+          <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
+            {{gbp .AmountPence}}
+          </span>
+        </ui5-table-cell>
+        <ui5-table-cell>
+          {{if .IsSplit}}
+          <div>
+            <ui5-tag design="Set2" color-scheme="5">Split ({{len .Allocations}})</ui5-tag>
+            {{range .Allocations}}
+            <div class="fin-muted">
+              <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
+              {{.CategoryName}}: {{gbp .AmountPence}}{{if .Memo}} ({{.Memo}}){{end}}
+            </div>
+            {{end}}
+          </div>
+          {{else}}
+          <select class="fin-native-select"
+            data-on:change="@post('/transactions/{{$tx.ID}}/category?categoryId=' + evt.target.value)">
+            <option value="0" {{if eq $tx.SingleCategoryID 0}}selected{{end}}>-- Uncategorized --</option>
+            {{range $.Report.CategoryOptions}}
+            <option value="{{.ID}}" {{if eq .ID $tx.SingleCategoryID}}selected{{end}}>{{.FullPath}}</option>
+            {{end}}
+          </select>
+          {{end}}
+        </ui5-table-cell>
+        <ui5-table-cell>
+          <div class="fin-actions-inline">
+            <ui5-button design="Transparent" icon="split"
+              data-on:click="@post('/transactions/{{.ID}}/split/open')">
+              Split
+            </ui5-button>
+            <ui5-button design="{{if .IsTransfer}}Attention{{else}}Transparent{{end}}"
+              data-on:click="@post('/transactions/{{.ID}}/transfer')">
+              {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
+            </ui5-button>
+          </div>
+        </ui5-table-cell>
+      </ui5-table-row>
+      {{end}}
+    </ui5-table>
+    {{end}}
+  </div>
+</ui5-card>
+```
+
+Notice that inside the transaction loop we capture `{{$tx := .}}` before ranging over `$.Report.CategoryOptions` so each row's inline `<select>` cleanly marks the transaction's currently assigned category.
+
+### Categories Tree Management View
+
+```html "template categories view"
+<div class="fin-two-col">
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Create Category or Sub-Category"
+      subtitle-text="Build an arbitrarily deep spending hierarchy">
+    </ui5-card-header>
+    <div class="fin-card-body">
+      <div class="fin-form-row">
+        <div class="fin-field" style="flex: 1; min-width: 180px;">
+          <ui5-label for="new-cat-name">Category Name</ui5-label>
+          <input id="new-cat-name" type="text" class="fin-native-input"
+            placeholder="e.g. Organic Groceries"
+            data-bind="newCatName"
+            data-on:keydown="evt.key === 'Enter' && @post('/categories')" />
+        </div>
+
+        <div class="fin-field" style="flex: 1; min-width: 180px;">
+          <ui5-label for="new-cat-parent">Parent Category</ui5-label>
+          <select id="new-cat-parent" class="fin-native-select"
+            data-bind="newCatParentId">
+            <option value="0" {{if eqInt64 0 .Signals.NewCatParentID}}selected{{end}}>None (Top-Level Root)</option>
+            {{range .Report.CategoryOptions}}
+            <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.NewCatParentID}}selected{{end}}>{{.FullPath}}</option>
+            {{end}}
+          </select>
+        </div>
+
+        <div class="fin-field">
+          <ui5-label for="new-cat-color">Chart Colour</ui5-label>
+          <input id="new-cat-color" type="color" class="fin-color-input"
+            data-bind="newCatColor" />
+        </div>
+
+        <ui5-button id="btn-add-category" accessible-role="Button" design="Emphasized" icon="add"
+          data-on:click="@post('/categories')">
+          Add Category
+        </ui5-button>
+      </div>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Category Hierarchy"
+      subtitle-text="Rename, reparent, recolor, or remove unused categories">
+    </ui5-card-header>
+    <div class="fin-card-body fin-table-wrap">
+      {{if gt .Signals.EditCatID 0}}
+      <div class="fin-filter-bar" style="border-color: var(--fin-accent);">
+        <div class="fin-field">
+          <ui5-label>Edit Name</ui5-label>
+          <input id="edit-cat-name" type="text" class="fin-native-input"
+            data-bind="editCatName" />
+        </div>
+        <div class="fin-field">
+          <ui5-label>Move Under Parent</ui5-label>
+          <select id="edit-cat-parent" class="fin-native-select"
+            data-bind="editCatParentId">
+            <option value="0" {{if eqInt64 0 .Signals.EditCatParentID}}selected{{end}}>Top-Level Root</option>
+            {{range .Report.CategoryOptions}}
+            <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.EditCatParentID}}selected{{end}}>{{.FullPath}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="fin-field">
+          <ui5-label>Colour</ui5-label>
+          <input id="edit-cat-color" type="color" class="fin-color-input"
+            data-bind="editCatColor" />
+        </div>
+        <ui5-button design="Emphasized" icon="accept"
+          data-on:click="@post('/categories/{{.Signals.EditCatID}}/save')">
+          Save
+        </ui5-button>
+        <ui5-button design="Transparent" icon="decline"
+          data-on:click="@post('/categories/edit/cancel')">
+          Cancel
+        </ui5-button>
+      </div>
+      {{end}}
+
+      <ui5-table id="tbl-categories-{{.RenderSeq}}" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Category Tree</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Subtree Cost</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{range .Report.FlatTree}}
+        <ui5-table-row>
+          <ui5-table-cell>
+            <div class="fin-tree-cell" style="padding-left: {{indentPx .Depth}}px;">
+              <span class="fin-swatch" style="background: {{.Category.Color}};"></span>
+              <strong>{{.Category.Name}}</strong>
+              <span class="fin-muted">({{.SubtreeCount}})</span>
+            </div>
+          </ui5-table-cell>
+          <ui5-table-cell><span class="fin-num">{{gbp .SubtreePence}}</span></ui5-table-cell>
+          <ui5-table-cell>
+            <div class="fin-actions-inline">
+              <ui5-button design="Transparent" icon="edit"
+                data-on:click="@post('/categories/{{.Category.ID}}/edit')">
+                Edit
+              </ui5-button>
+              <ui5-button design="Transparent" icon="delete"
+                data-on:click="@post('/categories/{{.Category.ID}}/delete')">
+                Delete
+              </ui5-button>
+            </div>
+          </ui5-table-cell>
+        </ui5-table-row>
+        {{end}}
+      </ui5-table>
+    </div>
+  </ui5-card>
+</div>
+```
+
+### Auto-Categorization Rules View
+
+```html "template rules view"
+<div class="fin-two-col">
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="New Auto-Categorization Rule"
+      subtitle-text="Automatically classify entries on CSV import or on demand">
+    </ui5-card-header>
+    <div class="fin-card-body">
+      <div class="fin-form-row">
+        <div class="fin-field" style="flex: 1; min-width: 200px;">
+          <ui5-label for="rule-pattern">Description Pattern</ui5-label>
+          <input id="rule-pattern" type="text" class="fin-native-input"
+            placeholder="e.g. TESCO or PRET|COSTA"
+            data-bind="rulePattern"
+            data-on:keydown="evt.key === 'Enter' && @post('/rules')" />
+        </div>
+
+        <div class="fin-field">
+          <ui5-label for="rule-inst">Institution</ui5-label>
+          <select id="rule-inst" class="fin-native-select"
+            data-bind="ruleInstitution">
+            <option value="" {{if eq .Signals.RuleInstitution ""}}selected{{end}}>Any</option>
+            <option value="lloyds" {{if eq .Signals.RuleInstitution "lloyds"}}selected{{end}}>Lloyds Bank</option>
+            <option value="amex" {{if eq .Signals.RuleInstitution "amex"}}selected{{end}}>American Express</option>
+          </select>
+        </div>
+
+        <div class="fin-field" style="flex: 1; min-width: 190px;">
+          <ui5-label for="rule-cat">Assign Category</ui5-label>
+          <select id="rule-cat" class="fin-native-select"
+            data-bind="ruleCategoryId">
+            <option value="0" {{if eqInt64 0 .Signals.RuleCategoryID}}selected{{end}}>None (Transfer Only)</option>
+            {{range .Report.CategoryOptions}}
+            <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.RuleCategoryID}}selected{{end}}>{{.FullPath}}</option>
+            {{end}}
+          </select>
+        </div>
+
+        <div class="fin-field">
+          <ui5-label for="rule-prio">Priority</ui5-label>
+          <input id="rule-prio" type="number" class="fin-native-input" style="width: 5.5rem;"
+            data-bind="rulePriority" />
+        </div>
+      </div>
+
+      <div class="fin-actions-inline" style="margin-top: 0.75rem;">
+        <ui5-checkbox text="Regular Expression"
+          {{if .Signals.RuleIsRegex}}checked{{end}}
+          data-on:change="$ruleIsRegex = evt.target.checked">
+        </ui5-checkbox>
+        <ui5-checkbox text="Mark as Transfer / Ignore"
+          {{if .Signals.RuleMarkTransfer}}checked{{end}}
+          data-on:change="$ruleMarkTransfer = evt.target.checked">
+        </ui5-checkbox>
+        <ui5-button design="Emphasized" icon="add" data-on:click="@post('/rules')">
+          Add Rule
+        </ui5-button>
+      </div>
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Active Rules"
+      subtitle-text="Evaluated in ascending priority order">
+      <ui5-button slot="action" design="Emphasized" icon="accept"
+        data-on:click="@post('/rules/apply')">
+        Apply Rules Now
+      </ui5-button>
+    </ui5-card-header>
+    <div class="fin-card-body fin-table-wrap">
+      {{if eq (len .Rules) 0}}
+      <div class="fin-empty">No categorization rules defined yet.</div>
+      {{else}}
+      <ui5-table id="tbl-rules-{{.RenderSeq}}" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Prio</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Pattern</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Action</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Remove</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{range .Rules}}
+        <ui5-table-row>
+          <ui5-table-cell><span class="fin-num">{{.Priority}}</span></ui5-table-cell>
+          <ui5-table-cell>
+            <code>{{.Pattern}}</code>
+            {{if .IsRegex}}<ui5-tag design="Set2" color-scheme="3">Regex</ui5-tag>{{end}}
+            {{if .Institution}}<ui5-tag design="Set2" color-scheme="6">{{upper .Institution}}</ui5-tag>{{end}}
+          </ui5-table-cell>
+          <ui5-table-cell>
+            {{if .MarkTransfer}}<ui5-tag design="Set2" color-scheme="1">Transfer</ui5-tag>{{end}}
+            {{if .CategoryName}}<span>{{.CategoryName}}</span>{{end}}
+          </ui5-table-cell>
+          <ui5-table-cell>
+            <ui5-button design="Transparent" icon="delete"
+              data-on:click="@post('/rules/{{.ID}}/delete')">
+            </ui5-button>
+          </ui5-table-cell>
+        </ui5-table-row>
+        {{end}}
+      </ui5-table>
+      {{end}}
+    </div>
+  </ui5-card>
+</div>
+```
+
+### CSV Import View (Lloyds Bank & American Express UK)
+
+```html "template import view"
+<div class="fin-two-col">
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Import Bank or Card CSV Statement"
+      subtitle-text="Auto-detects Lloyds Bank UK (8-col) and American Express UK (basic &amp; extended)">
+    </ui5-card-header>
+    <div class="fin-card-body">
+      <form class="fin-upload-box"
+        enctype="multipart/form-data"
+        data-on:submit__prevent="@post('/import', {contentType: 'form'})">
+        <ui5-label for="csv-upload-input">Select a .csv file exported from Lloyds Internet Banking or Amex Statements &amp; Activity</ui5-label>
+        <input id="csv-upload-input" name="csvfile" type="file" accept=".csv,text/csv" required />
+        <div class="fin-actions-inline">
+          <ui5-button submits="true" design="Emphasized" icon="upload">
+            Upload &amp; Import CSV
+          </ui5-button>
+          <ui5-button design="Default" icon="money-bills"
+            data-on:click="@post('/import/sample')">
+            Load Sample UK Statements
+          </ui5-button>
+        </div>
+      </form>
+
+      {{if .LastImport}}
+      <div style="margin-top: 1rem;">
+        <ui5-title level="H5">Last Import Summary: {{.LastImport.Filename}}</ui5-title>
+        <ul>
+          <li>Detected format: <strong>{{upper (printf "%s" .LastImport.Format)}}</strong> ({{.LastImport.AccountName}})</li>
+          <li>Rows parsed: <strong>{{.LastImport.TotalRows}}</strong></li>
+          <li>Newly imported: <strong>{{.LastImport.Imported}}</strong></li>
+          <li>Duplicates skipped: <strong>{{.LastImport.SkippedDupes}}</strong></li>
+          <li>Auto-categorized by rules: <strong>{{.LastImport.AutoCategorized}}</strong></li>
+          <li>Auto-flagged as transfers: <strong>{{.LastImport.AutoTransfers}}</strong></li>
+        </ul>
+      </div>
+      {{end}}
+    </div>
+  </ui5-card>
+
+  <ui5-card>
+    <ui5-card-header slot="header"
+      title-text="Connected Accounts"
+      subtitle-text="Accounts automatically discovered from imported CSV files">
+    </ui5-card-header>
+    <div class="fin-card-body">
+      {{if eq (len .Accounts) 0}}
+      <div class="fin-empty">No accounts imported yet.</div>
+      {{else}}
+      <ui5-table id="tbl-accounts-{{.RenderSeq}}" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Account Name</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Institution</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Reference</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Currency</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{range .Accounts}}
+        <ui5-table-row>
+          <ui5-table-cell><strong>{{.Name}}</strong></ui5-table-cell>
+          <ui5-table-cell>{{upper .Institution}}</ui5-table-cell>
+          <ui5-table-cell><code>{{.AccountRef}}</code></ui5-table-cell>
+          <ui5-table-cell>{{.Currency}}</ui5-table-cell>
+        </ui5-table-row>
+        {{end}}
+      </ui5-table>
+      {{end}}
+    </div>
+  </ui5-card>
+</div>
+```
+
+---
+
+[← Chapter 5: Web Server, Datastar & Brotli](05-Web-Server-and-Datastar.md) | [Contents](../README.md) | [Next: Application Entry Point & Test Suite →](07-Application-Entry-and-Tests.md)

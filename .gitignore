@@ -1,0 +1,15 @@
+# Compiled binary
+/fin
+
+# Local lmt tool checkout (managed separately)
+/lmt/
+
+# Local SQLite database files
+*.db
+*.db-shm
+*.db-wal
+
+# Frontend dependencies and build output
+web/node_modules/
+web/vendor/
+internal/static/dist/
