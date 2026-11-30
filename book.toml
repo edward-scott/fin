@@ -1,0 +1,36 @@
+[book]
+title = "Fin — A Literate Personal Finance Application"
+authors = ["Edward Scott"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/edward-scott/fin"
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
+additional-css = ["theme/print.css"]
+
+[output.html.print]
+enable = true
+page-break = true
+
+[output.pdf]
+print-background = true
+paper-width = 8.27
+paper-height = 11.69
+margin-top = 0.7
+margin-bottom = 0.75
+margin-left = 0.65
+margin-right = 0.65
+scale = 0.88
+display-header-footer = true
+header-template = '<div style="font-size:8px;color:#666;width:100%;text-align:right;padding-right:24px;">Fin — Literate Personal Finance Application</div>'
+footer-template = '<div style="font-size:8px;color:#666;width:100%;text-align:center;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>'

@@ -4,6 +4,11 @@
 # Local lmt tool checkout (managed separately)
 /lmt/
 
+# Woven mdBook output (HTML & PDF)
+/book/
+/mermaid.min.js
+/mermaid-init.js
+
 # Local SQLite database files
 *.db
 *.db-shm

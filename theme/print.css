@@ -1,0 +1,35 @@
+/* Print and PDF styling for Fin literate programming book */
+pre > code {
+  white-space: pre-wrap !important;
+  word-break: break-word;
+  font-size: 0.78em;
+  line-height: 1.38;
+}
+
+pre.mermaid {
+  text-align: center;
+  background: transparent !important;
+  border: none !important;
+  page-break-inside: avoid;
+}
+
+pre.mermaid svg {
+  max-width: 100%;
+  max-height: 7.4in;
+  width: auto;
+  height: auto;
+}
+
+@media print {
+  /* Keep headings attached to following content */
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Keep tables and callouts tidy across pages */
+  table, blockquote, pre.mermaid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

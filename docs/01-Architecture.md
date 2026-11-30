@@ -40,8 +40,8 @@ Modern single-page applications duplicate state management, validation, and data
 
 ```mermaid
 sequenceDiagram
-    participant B as Browser (UI5 + Google Charts + Datastar)
-    participant S as Go Server (Brotli + Datastar SSE)
+    participant B as Browser (UI5, Google Charts, Datastar)
+    participant S as Go Server (Brotli and Datastar SSE)
     participant DB as SQLite Store
 
     B->>S: GET / (Accept-Encoding: br)
@@ -50,9 +50,9 @@ sequenceDiagram
 
     B->>S: POST /transactions/42/category (Datastar JSON signals)
     S->>DB: Update allocation in SQLite
-    S->>DB: Recompute view state, tree totals & chart JSON
-    S-->>B: text/event-stream (Content-Encoding: br)<br/>event: datastar-patch-elements (full #app)
-    Note over B: Idiomorph diffs live DOM in place;<br/>UI5 & <google-chart> update smoothly.
+    S->>DB: Recompute view state, tree totals and chart JSON
+    S-->>B: text/event-stream (Content-Encoding: br)
+    Note over B: Idiomorph diffs live DOM in place - UI5 and Google Charts update smoothly
 ```
 
 Because **Brotli** (`Content-Encoding: br`) achieves extraordinary compression ratios (often 10×–20×) on structured HTML, the server does not need intricate partial-fragment routing logic for dozens of independent widgets. Instead, every mutation or filter change re-renders the entire `<div id="app">...</div>` shell and streams it through a Brotli-compressed Datastar SSE response. Datastar's morph engine patches only the changed DOM attributes and nodes in the browser, preserving scroll position and interactive smoothness while guaranteeing that KPI cards, tables, category trees, and Google Charts are **always 100% consistent** with each other.
@@ -110,7 +110,7 @@ CHAPTERS := \
 	docs/06-Frontend-UI-and-Packaging.md \
 	docs/07-Application-Entry-and-Tests.md
 
-.PHONY: all tangle assets build test run verify-tangle clean
+.PHONY: all tangle assets build test run weave verify-tangle clean
 
 all: tangle assets build
 
@@ -140,6 +140,10 @@ test:
 run: build
 	./fin -addr 127.0.0.1:8080 -db ./fin.db
 
+# Weave the literate documentation into HTML and PDF via nix-shell + mdBook
+weave:
+	nix-shell -p mdbook mdbook-mermaid mdbook-pdf --run "mdbook-mermaid install . && mdbook build"
+
 # Verify that tangling emits zero warnings and is deterministic
 verify-tangle: $(LMT)
 	@warnings=$$($(LMT) $(CHAPTERS) 2>&1); \
@@ -167,6 +171,11 @@ Compiled binaries, local SQLite databases, `node_modules`, and generated fronten
 
 # Local lmt tool checkout (managed separately)
 /lmt/
+
+# Woven mdBook output (HTML & PDF)
+/book/
+/mermaid.min.js
+/mermaid-init.js
 
 # Local SQLite database files
 *.db

@@ -8,7 +8,7 @@ CHAPTERS := \
 	docs/06-Frontend-UI-and-Packaging.md \
 	docs/07-Application-Entry-and-Tests.md
 
-.PHONY: all tangle assets build test run verify-tangle clean
+.PHONY: all tangle assets build test run weave verify-tangle clean
 
 all: tangle assets build
 
@@ -37,6 +37,10 @@ test:
 # Run the application locally
 run: build
 	./fin -addr 127.0.0.1:8080 -db ./fin.db
+
+# Weave the literate documentation into HTML and PDF via nix-shell + mdBook
+weave:
+	nix-shell -p mdbook mdbook-mermaid mdbook-pdf --run "mdbook-mermaid install . && mdbook build"
 
 # Verify that tangling emits zero warnings and is deterministic
 verify-tangle: $(LMT)
