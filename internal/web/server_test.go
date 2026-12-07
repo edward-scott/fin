@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -106,5 +107,25 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 
 	if !strings.Contains(impSSE, "Imported 1 new transactions") {
 		t.Fatalf("expected import confirmation in SSE morph, got:\n%s", impSSE[:min(500, len(impSSE))])
+	}
+
+	// 4. Checkbox filter toggling via GET /app (uncategorizedOnly=true, includeTransfers=false)
+	q := url.Values{}
+	q.Set("datastar", `{"tab":"transactions","uncategorizedOnly":true,"includeTransfers":false}`)
+	reqChk, _ := http.NewRequest("GET", ts.URL+"/app?"+q.Encode(), nil)
+	reqChk.Header.Set("Accept-Encoding", "br")
+	reqChk.Header.Set("Datastar-Request", "true")
+	respChk, err := client.Do(reqChk)
+	if err != nil {
+		t.Fatalf("GET /app: %v", err)
+	}
+	chkSSE := readBrotliBody(t, respChk)
+	respChk.Body.Close()
+
+	if !strings.Contains(chkSSE, `id="filter-uncategorized"`) || !strings.Contains(chkSSE, `id="filter-transfers"`) {
+		t.Fatalf("expected filter checkboxes in transactions SSE morph")
+	}
+	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) {
+		t.Fatalf("expected checkbox signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])
 	}
 }

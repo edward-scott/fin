@@ -1,6 +1,9 @@
 // Datastar v1 reactive hypermedia runtime
 import "../vendor/datastar.js";
 
+// Patch UI5Element lifecycle before any UI5 component calls customElements.define()
+import "./ui5-bridge.js";
+
 // UI5 Web Components core theming & assets (SAP Horizon)
 import { setTheme } from "@ui5/webcomponents-base/dist/config/Theme.js";
 import "@ui5/webcomponents/dist/Assets.js";

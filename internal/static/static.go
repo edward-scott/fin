@@ -1,4 +1,4 @@
-//line docs/06-Frontend-UI-and-Packaging.md:436
+//line docs/06-Frontend-UI-and-Packaging.md:506
 package static
 
 import (

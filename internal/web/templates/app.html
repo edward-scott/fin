@@ -113,11 +113,13 @@
           data-on:input__debounce.250ms="@get('/app')" />
       </div>
       <ui5-checkbox
+        id="filter-uncategorized"
         text="Uncategorized only"
         {{if .Signals.UncategorizedOnly}}checked{{end}}
         data-on:change="$uncategorizedOnly = evt.target.checked; @get('/app')">
       </ui5-checkbox>
       <ui5-checkbox
+        id="filter-transfers"
         text="Show transfers"
         {{if .Signals.IncludeTransfers}}checked{{end}}
         data-on:change="$includeTransfers = evt.target.checked; @get('/app')">
@@ -125,7 +127,7 @@
       {{end}}
 
       <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; @get('/app')">
+        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; @get('/app')">
         Reset Filters
       </ui5-button>
     </section>
@@ -601,11 +603,11 @@
             </div>
 
             <div class="fin-actions-inline" style="margin-top: 0.75rem;">
-              <ui5-checkbox text="Regular Expression"
+              <ui5-checkbox id="rule-is-regex" text="Regular Expression"
                 {{if .Signals.RuleIsRegex}}checked{{end}}
                 data-on:change="$ruleIsRegex = evt.target.checked">
               </ui5-checkbox>
-              <ui5-checkbox text="Mark as Transfer / Ignore"
+              <ui5-checkbox id="rule-mark-transfer" text="Mark as Transfer / Ignore"
                 {{if .Signals.RuleMarkTransfer}}checked{{end}}
                 data-on:change="$ruleMarkTransfer = evt.target.checked">
               </ui5-checkbox>

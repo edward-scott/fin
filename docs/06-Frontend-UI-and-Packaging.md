@@ -91,11 +91,81 @@ console.log(`Bundled Fin frontend assets into ${outDir}`);
 
 ## 6.2 Client Entrypoint: UI5 Web Components, Google Charts & Datastar
 
-We import **only** the UI5 Web Components and icons actually used by Fin so `esbuild` keeps the bundle lean. A tiny `MutationObserver` watches `<google-chart>` elements so that whenever Datastar's morph engine updates their `data` or `options` attributes—or when the browser window resizes—each chart smoothly redraws.
+We import **only** the UI5 Web Components and icons actually used by Fin so `esbuild` keeps the bundle lean. Because Datastar's "fat morph" removes any DOM attribute on a live element that is absent from the incoming server HTML, we install a small compatibility bridge on `UI5Element.prototype.removeAttribute` in `web/src/ui5-bridge.js`. Because `removeAttribute` is resolved dynamically via the prototype chain (unlike `attributeChangedCallback`, which `customElements.define()` snapshots at registration time), this bridge works reliably even with `esbuild` code-splitting. It preserves UI5's self-reflected default attributes (such as `accessible-role="Button"`, `value-state="None"`, `wrapping-type="Normal"`, `value="on"`) and internal host markers (`desktop`, `ui5-*`, `data-sap-ui-fastnavgroup`, etc.) during morphing—preventing `Button._render()` from crashing on `null` enum values and deadlocking UI5's shared render queue for every component on the page (including `<ui5-checkbox>`). Boolean attributes such as `checked` continue to clear normally so server-driven checkbox updates work seamlessly.
+
+```js web/src/ui5-bridge.js
+// Compatibility bridge between Datastar's DOM morph and UI5 Web Components.
+//
+// UI5 reflects default property values and internal host markers onto host attributes.
+// During a Datastar fat-morph, attributes omitted from server HTML are removed via
+// removeAttribute(), which otherwise sets UI5 string/enum properties to null (crashing
+// UI5's shared RenderQueue and freezing checkbox/component re-renders) and strips
+// host styling markers. Intercepting removeAttribute() on UI5Element.prototype works
+// regardless of esbuild chunk ordering, restores non-Boolean default property values,
+// and lets Boolean properties (e.g. checked) clear normally.
+import UI5Element from "@ui5/webcomponents-base/dist/UI5Element.js";
+import { kebabToCamelCase } from "@ui5/webcomponents-base/dist/util/StringHelper.js";
+
+const ui5DefaultStates = new WeakMap();
+function getUI5DefaultState(ctor) {
+  let defaults = ui5DefaultStates.get(ctor);
+  if (!defaults) {
+    try {
+      defaults = { ...new ctor()._state };
+    } catch {
+      defaults = {};
+    }
+    ui5DefaultStates.set(ctor, defaults);
+  }
+  return defaults;
+}
+
+const UI5_INTERNAL_ATTRS = new Set([
+  "desktop",
+  "data-sap-ui-fastnavgroup",
+  "has-icon",
+  "icon-only",
+  "breakpoint-size",
+  "_aria-level",
+  "ui5-table-row-base",
+  "ui5-table-cell-base",
+]);
+
+const origUI5RemoveAttribute = UI5Element.prototype.removeAttribute;
+UI5Element.prototype.removeAttribute = function (name) {
+  if (!this._doNotSyncAttributes?.has(name)) {
+    const meta = this.constructor.getMetadata?.();
+    const pureTag = meta?.getPureTag?.();
+    if (name === pureTag || UI5_INTERNAL_ATTRS.has(name)) {
+      return;
+    }
+    const props = meta?.getProperties?.();
+    if (props) {
+      const propName = kebabToCamelCase(name.replace(/^ui5-/, ""));
+      if (Object.prototype.hasOwnProperty.call(props, propName) && props[propName].type !== Boolean) {
+        const defVal = getUI5DefaultState(this.constructor)[propName];
+        if (defVal !== undefined && defVal !== null) {
+          if (this[propName] !== defVal) {
+            this[propName] = defVal;
+          }
+          if (this._rendered) {
+            this._updateAttribute(propName, this[propName]);
+          }
+          return;
+        }
+      }
+    }
+  }
+  return origUI5RemoveAttribute.call(this, name);
+};
+```
 
 ```js web/src/main.js
 // Datastar v1 reactive hypermedia runtime
 import "../vendor/datastar.js";
+
+// Patch UI5Element lifecycle before any UI5 component calls customElements.define()
+import "./ui5-bridge.js";
 
 // UI5 Web Components core theming & assets (SAP Horizon)
 import { setTheme } from "@ui5/webcomponents-base/dist/config/Theme.js";
@@ -630,11 +700,13 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       data-on:input__debounce.250ms="@get('/app')" />
   </div>
   <ui5-checkbox
+    id="filter-uncategorized"
     text="Uncategorized only"
     {{if .Signals.UncategorizedOnly}}checked{{end}}
     data-on:change="$uncategorizedOnly = evt.target.checked; @get('/app')">
   </ui5-checkbox>
   <ui5-checkbox
+    id="filter-transfers"
     text="Show transfers"
     {{if .Signals.IncludeTransfers}}checked{{end}}
     data-on:change="$includeTransfers = evt.target.checked; @get('/app')">
@@ -642,7 +714,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
   {{end}}
 
   <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; @get('/app')">
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; @get('/app')">
     Reset Filters
   </ui5-button>
 </section>
@@ -1128,11 +1200,11 @@ Notice that inside the transaction loop we capture `{{$tx := .}}` before ranging
       </div>
 
       <div class="fin-actions-inline" style="margin-top: 0.75rem;">
-        <ui5-checkbox text="Regular Expression"
+        <ui5-checkbox id="rule-is-regex" text="Regular Expression"
           {{if .Signals.RuleIsRegex}}checked{{end}}
           data-on:change="$ruleIsRegex = evt.target.checked">
         </ui5-checkbox>
-        <ui5-checkbox text="Mark as Transfer / Ignore"
+        <ui5-checkbox id="rule-mark-transfer" text="Mark as Transfer / Ignore"
           {{if .Signals.RuleMarkTransfer}}checked{{end}}
           data-on:change="$ruleMarkTransfer = evt.target.checked">
         </ui5-checkbox>
