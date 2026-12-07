@@ -986,19 +986,15 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       {{if eq .DashItemsTotal 0}}
       <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
       {{else}}
-      <table id="tbl-dashboard-items" class="fin-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Item / Merchant</th>
-            <th>Category</th>
-            <th class="fin-num">Cost</th>
-          </tr>
-        </thead>
-        <tbody id="tbl-dashboard-items-body">
-          {{template "dash_item_rows.html" .}}
-        </tbody>
-      </table>
+      <ui5-table id="tbl-dashboard-items" overflow-mode="Scroll">
+        <ui5-table-header-row slot="headerRow">
+          <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
+          <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
+        </ui5-table-header-row>
+        {{template "dash_item_rows.html" .}}
+      </ui5-table>
       {{if .DashItemsHasMore}}
       <div id="dash-items-load-more" class="fin-load-more"
         data-on-intersect__once="@get('/dashboard/items/more?offset={{.DashItemsNextOffset}}')">
@@ -1083,21 +1079,17 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     {{if eq (len .Transactions) 0}}
     <div class="fin-empty">No transactions match the current filter.</div>
     {{else}}
-    <table id="tbl-transactions" class="fin-table">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Account</th>
-          <th>Description</th>
-          <th class="fin-num">Amount</th>
-          <th>Category / Split</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="tbl-transactions-body">
-        {{template "tx_rows.html" .}}
-      </tbody>
-    </table>
+    <ui5-table id="tbl-transactions" overflow-mode="Scroll">
+      <ui5-table-header-row slot="headerRow">
+        <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Account</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Description</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Amount</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Category / Split</span></ui5-table-header-cell>
+        <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
+      </ui5-table-header-row>
+      {{template "tx_rows.html" .}}
+    </ui5-table>
     {{if .TxHasMore}}
     <div id="tx-load-more" class="fin-load-more"
       data-on-intersect__once="@get('/transactions/more?offset={{.TxNextOffset}}')">
@@ -1114,30 +1106,32 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
 ```html internal/web/templates/tx_rows.html
 {{range .Transactions}}
 {{$tx := .}}
-<tr id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
-  <td><span class="fin-num">{{.TxDate}}</span></td>
-  <td>
+<ui5-table-row id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
+  <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
+  <ui5-table-cell>
     <div>
-      <span class="fin-badge fin-badge-{{.Institution}}">{{upper .Institution}}</span>
+      <ui5-tag design="Set2" color-scheme="{{if eq .Institution "lloyds"}}8{{else if eq .Institution "barclays"}}5{{else}}6{{end}}">
+        {{upper .Institution}}
+      </ui5-tag>
       <div class="fin-muted">{{.AccountName}}</div>
     </div>
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     <div>
       <strong>{{.Description}}</strong>
-      {{if .IsTransfer}}<span class="fin-badge fin-badge-transfer">Transfer / Ignored</span>{{end}}
+      {{if .IsTransfer}}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{{end}}
       {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
     </div>
-  </td>
-  <td class="fin-num">
+  </ui5-table-cell>
+  <ui5-table-cell>
     <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
       {{gbp .AmountPence}}
     </span>
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     {{if .IsSplit}}
     <div>
-      <span class="fin-badge fin-badge-split">Split ({{len .Allocations}})</span>
+      <ui5-tag design="Set2" color-scheme="5">Split ({{len .Allocations}})</ui5-tag>
       {{range .Allocations}}
       <div class="fin-muted">
         <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
@@ -1154,42 +1148,42 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       {{end}}
     </select>
     {{end}}
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     <div class="fin-actions-inline">
-      <button type="button" class="fin-btn"
+      <ui5-button design="Transparent" icon="split"
         data-on:click="@post('/transactions/{{.ID}}/split/open')">
         Split
-      </button>
-      <button type="button" class="fin-btn {{if .IsTransfer}}fin-btn-attention{{end}}"
+      </ui5-button>
+      <ui5-button design="{{if .IsTransfer}}Attention{{else}}Transparent{{end}}"
         data-on:click="@post('/transactions/{{.ID}}/transfer')">
         {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
-      </button>
+      </ui5-button>
     </div>
-  </td>
-</tr>
+  </ui5-table-cell>
+</ui5-table-row>
 {{end}}
 ```
 
 ```html internal/web/templates/dash_item_rows.html
 {{range .DashItems}}
-<tr>
-  <td><span class="fin-num">{{.TxDate}}</span></td>
-  <td>
+<ui5-table-row>
+  <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
+  <ui5-table-cell>
     <div>
       <strong>{{.Description}}</strong>
-      {{if .IsSplit}}<span class="fin-badge fin-badge-split">Split</span>{{end}}
+      {{if .IsSplit}}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{{end}}
       {{if .Memo}}<div class="fin-muted">{{.Memo}}</div>{{end}}
       <div class="fin-muted">{{.AccountName}}</div>
     </div>
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>{{.CategoryPath}}
-  </td>
-  <td class="fin-num">
+  </ui5-table-cell>
+  <ui5-table-cell>
     <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .AmountPence}}</span>
-  </td>
-</tr>
+  </ui5-table-cell>
+</ui5-table-row>
 {{end}}
 ```
 

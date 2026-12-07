@@ -263,19 +263,15 @@
             {{if eq .DashItemsTotal 0}}
             <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
             {{else}}
-            <table id="tbl-dashboard-items" class="fin-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Item / Merchant</th>
-                  <th>Category</th>
-                  <th class="fin-num">Cost</th>
-                </tr>
-              </thead>
-              <tbody id="tbl-dashboard-items-body">
-                {{template "dash_item_rows.html" .}}
-              </tbody>
-            </table>
+            <ui5-table id="tbl-dashboard-items" overflow-mode="Scroll">
+              <ui5-table-header-row slot="headerRow">
+                <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+                <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
+                <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
+                <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
+              </ui5-table-header-row>
+              {{template "dash_item_rows.html" .}}
+            </ui5-table>
             {{if .DashItemsHasMore}}
             <div id="dash-items-load-more" class="fin-load-more"
               data-on-intersect__once="@get('/dashboard/items/more?offset={{.DashItemsNextOffset}}')">
@@ -358,21 +354,17 @@
           {{if eq (len .Transactions) 0}}
           <div class="fin-empty">No transactions match the current filter.</div>
           {{else}}
-          <table id="tbl-transactions" class="fin-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Account</th>
-                <th>Description</th>
-                <th class="fin-num">Amount</th>
-                <th>Category / Split</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="tbl-transactions-body">
-              {{template "tx_rows.html" .}}
-            </tbody>
-          </table>
+          <ui5-table id="tbl-transactions" overflow-mode="Scroll">
+            <ui5-table-header-row slot="headerRow">
+              <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
+              <ui5-table-header-cell><span>Account</span></ui5-table-header-cell>
+              <ui5-table-header-cell><span>Description</span></ui5-table-header-cell>
+              <ui5-table-header-cell><span>Amount</span></ui5-table-header-cell>
+              <ui5-table-header-cell><span>Category / Split</span></ui5-table-header-cell>
+              <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
+            </ui5-table-header-row>
+            {{template "tx_rows.html" .}}
+          </ui5-table>
           {{if .TxHasMore}}
           <div id="tx-load-more" class="fin-load-more"
             data-on-intersect__once="@get('/transactions/more?offset={{.TxNextOffset}}')">

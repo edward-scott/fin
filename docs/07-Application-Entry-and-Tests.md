@@ -624,8 +624,8 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 	if !strings.Contains(chkSSE, `id="filter-uncategorized"`) || !strings.Contains(chkSSE, `id="filter-transfers"`) {
 		t.Fatalf("expected filter checkboxes in transactions SSE morph")
 	}
-	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `id="tbl-transactions-body"`) {
-		t.Fatalf("expected native transactions table in SSE morph")
+	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `<ui5-table-row`) {
+		t.Fatalf("expected ui5 transactions table in SSE morph")
 	}
 	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) {
 		t.Fatalf("expected checkbox signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])

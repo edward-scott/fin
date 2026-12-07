@@ -626,7 +626,7 @@ func (s *Server) handleTransactionsMore(w http.ResponseWriter, r *http.Request) 
 
 	sse := datastar.NewSSE(w, r)
 	if rowsBuf.Len() > 0 {
-		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-transactions-body"), datastar.WithModeAppend())
+		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-transactions"), datastar.WithModeAppend())
 	}
 	if hasMore {
 		sentinel := fmt.Sprintf(
@@ -694,7 +694,7 @@ func (s *Server) handleDashboardItemsMore(w http.ResponseWriter, r *http.Request
 
 	sse := datastar.NewSSE(w, r)
 	if rowsBuf.Len() > 0 {
-		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-dashboard-items-body"), datastar.WithModeAppend())
+		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-dashboard-items"), datastar.WithModeAppend())
 	}
 	if hasMore {
 		sentinel := fmt.Sprintf(

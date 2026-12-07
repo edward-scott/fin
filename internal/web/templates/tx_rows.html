@@ -1,29 +1,31 @@
 {{range .Transactions}}
 {{$tx := .}}
-<tr id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
-  <td><span class="fin-num">{{.TxDate}}</span></td>
-  <td>
+<ui5-table-row id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
+  <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
+  <ui5-table-cell>
     <div>
-      <span class="fin-badge fin-badge-{{.Institution}}">{{upper .Institution}}</span>
+      <ui5-tag design="Set2" color-scheme="{{if eq .Institution "lloyds"}}8{{else if eq .Institution "barclays"}}5{{else}}6{{end}}">
+        {{upper .Institution}}
+      </ui5-tag>
       <div class="fin-muted">{{.AccountName}}</div>
     </div>
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     <div>
       <strong>{{.Description}}</strong>
-      {{if .IsTransfer}}<span class="fin-badge fin-badge-transfer">Transfer / Ignored</span>{{end}}
+      {{if .IsTransfer}}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{{end}}
       {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
     </div>
-  </td>
-  <td class="fin-num">
+  </ui5-table-cell>
+  <ui5-table-cell>
     <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
       {{gbp .AmountPence}}
     </span>
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     {{if .IsSplit}}
     <div>
-      <span class="fin-badge fin-badge-split">Split ({{len .Allocations}})</span>
+      <ui5-tag design="Set2" color-scheme="5">Split ({{len .Allocations}})</ui5-tag>
       {{range .Allocations}}
       <div class="fin-muted">
         <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
@@ -40,18 +42,18 @@
       {{end}}
     </select>
     {{end}}
-  </td>
-  <td>
+  </ui5-table-cell>
+  <ui5-table-cell>
     <div class="fin-actions-inline">
-      <button type="button" class="fin-btn"
+      <ui5-button design="Transparent" icon="split"
         data-on:click="@post('/transactions/{{.ID}}/split/open')">
         Split
-      </button>
-      <button type="button" class="fin-btn {{if .IsTransfer}}fin-btn-attention{{end}}"
+      </ui5-button>
+      <ui5-button design="{{if .IsTransfer}}Attention{{else}}Transparent{{end}}"
         data-on:click="@post('/transactions/{{.ID}}/transfer')">
         {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
-      </button>
+      </ui5-button>
     </div>
-  </td>
-</tr>
+  </ui5-table-cell>
+</ui5-table-row>
 {{end}}
