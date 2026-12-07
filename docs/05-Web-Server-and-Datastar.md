@@ -174,6 +174,8 @@ type Signals struct {
 	Search            string    `json:"search"`
 	UncategorizedOnly bool      `json:"uncategorizedOnly"`
 	IncludeTransfers  bool      `json:"includeTransfers"`
+	TxSortBy          string    `json:"txSortBy"`
+	TxSortDir         string    `json:"txSortDir"`
 	TxLimit           FlexInt64 `json:"txLimit"`
 
 	// Category creation & editing signals
@@ -205,6 +207,8 @@ func DefaultSignals() Signals {
 	return Signals{
 		Tab:              "dashboard",
 		IncludeTransfers: true,
+		TxSortBy:         "date",
+		TxSortDir:        "desc",
 		TxLimit:          txChunkSize,
 		NewCatColor:      "#0a6ed1",
 		RulePriority:     100,
@@ -216,6 +220,16 @@ func (s *Signals) normalize() {
 	case "dashboard", "transactions", "categories", "rules", "import":
 	default:
 		s.Tab = "dashboard"
+	}
+	switch s.TxSortBy {
+	case "date", "amount":
+	default:
+		s.TxSortBy = "date"
+	}
+	switch s.TxSortDir {
+	case "asc", "desc":
+	default:
+		s.TxSortDir = "desc"
 	}
 	if s.TxLimit < txChunkSize {
 		s.TxLimit = txChunkSize
@@ -479,6 +493,8 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 		Search:            sig.Search,
 		UncategorizedOnly: sig.UncategorizedOnly,
 		IncludeTransfers:  sig.IncludeTransfers,
+		SortBy:            sig.TxSortBy,
+		SortDir:           sig.TxSortDir,
 	}
 	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
 		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))
@@ -582,6 +598,8 @@ func (s *Server) handleTransactionsMore(w http.ResponseWriter, r *http.Request) 
 		Search:            sig.Search,
 		UncategorizedOnly: sig.UncategorizedOnly,
 		IncludeTransfers:  sig.IncludeTransfers,
+		SortBy:            sig.TxSortBy,
+		SortDir:           sig.TxSortDir,
 	}
 	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
 		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))

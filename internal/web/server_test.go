@@ -1,4 +1,4 @@
-//line docs/07-Application-Entry-and-Tests.md:479
+//line docs/07-Application-Entry-and-Tests.md:493
 package web_test
 
 import (
@@ -131,9 +131,9 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 		t.Fatalf("expected Barclays import confirmation in SSE morph, got:\n%s", barclaysSSE[:min(600, len(barclaysSSE))])
 	}
 
-	// 4. Checkbox filter toggling via GET /app (uncategorizedOnly=true, includeTransfers=false)
+	// 4. Checkbox filter toggling & sorting via GET /app (uncategorizedOnly=true, includeTransfers=false, sort by amount asc)
 	q := url.Values{}
-	q.Set("datastar", `{"tab":"transactions","uncategorizedOnly":true,"includeTransfers":false}`)
+	q.Set("datastar", `{"tab":"transactions","uncategorizedOnly":true,"includeTransfers":false,"txSortBy":"amount","txSortDir":"asc"}`)
 	reqChk, _ := http.NewRequest("GET", ts.URL+"/app?"+q.Encode(), nil)
 	reqChk.Header.Set("Accept-Encoding", "br")
 	reqChk.Header.Set("Datastar-Request", "true")
@@ -150,7 +150,10 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `<ui5-table-row`) {
 		t.Fatalf("expected ui5 transactions table in SSE morph")
 	}
-	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) {
-		t.Fatalf("expected checkbox signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])
+	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) || !strings.Contains(chkSSE, `"txSortBy":"amount","txSortDir":"asc"`) {
+		t.Fatalf("expected checkbox and sort signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])
+	}
+	if idxPret, idxTesco := strings.Index(chkSSE, "PRET A MANGER"), strings.Index(chkSSE, "TESCO STORES 4102"); idxPret < 0 || idxTesco < 0 || idxPret > idxTesco {
+		t.Fatalf("expected amount ASC ordering (PRET £3.80 before TESCO £48.90), got idxPret=%d idxTesco=%d", idxPret, idxTesco)
 	}
 }

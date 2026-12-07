@@ -855,7 +855,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
   {{end}}
 
   <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txLimit = 50; @get('/app')">
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txLimit = 50; @get('/app')">
     Reset Filters
   </ui5-button>
 </section>
@@ -1088,10 +1088,24 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     {{else}}
     <ui5-table id="tbl-transactions" overflow-mode="Scroll">
       <ui5-table-header-row slot="headerRow">
-        <ui5-table-header-cell width="115px"><span>Date</span></ui5-table-header-cell>
+        <ui5-table-header-cell
+          id="col-tx-date"
+          width="125px"
+          interactive
+          sort-indicator="{{if eq .Signals.TxSortBy "date"}}{{if eq .Signals.TxSortDir "asc"}}Ascending{{else}}Descending{{end}}{{else}}None{{end}}"
+          data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txLimit = 50; @get('/app')">
+          <span>Date</span>
+        </ui5-table-header-cell>
         <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
         <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
-        <ui5-table-header-cell width="110px"><span>Amount</span></ui5-table-header-cell>
+        <ui5-table-header-cell
+          id="col-tx-amount"
+          width="120px"
+          interactive
+          sort-indicator="{{if eq .Signals.TxSortBy "amount"}}{{if eq .Signals.TxSortDir "asc"}}Ascending{{else}}Descending{{end}}{{else}}None{{end}}"
+          data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txLimit = 50; @get('/app')">
+          <span>Amount</span>
+        </ui5-table-header-cell>
         <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
         <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
       </ui5-table-header-row>

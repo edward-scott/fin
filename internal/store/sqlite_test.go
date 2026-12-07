@@ -136,4 +136,18 @@ func TestCategoryTreeCycleProtectionAndSplits(t *testing.T) {
 	if err != nil || len(page2) != 1 || page2[0].Description != "COFFEE TWO" {
 		t.Fatalf("ListTransactions Limit/Offset: got %+v, err=%v", page2, err)
 	}
+
+	// Verify sorting by date ASC and by amount ASC/DESC.
+	byDateAsc, err := st.ListTransactions(ctx, store.TransactionFilter{IncludeTransfers: true, SortBy: "date", SortDir: "asc"})
+	if err != nil || len(byDateAsc) != 3 || byDateAsc[0].TxDate != "2026-02-11" || byDateAsc[2].TxDate != "2026-02-15" {
+		t.Fatalf("ListTransactions date ASC: got %+v, err=%v", byDateAsc, err)
+	}
+	byAmtDesc, err := st.ListTransactions(ctx, store.TransactionFilter{IncludeTransfers: true, SortBy: "amount", SortDir: "desc"})
+	if err != nil || len(byAmtDesc) != 3 || byAmtDesc[0].AmountPence != 5000 {
+		t.Fatalf("ListTransactions amount DESC: got %+v, err=%v", byAmtDesc, err)
+	}
+	byAmtAsc, err := st.ListTransactions(ctx, store.TransactionFilter{IncludeTransfers: true, SortBy: "amount", SortDir: "asc"})
+	if err != nil || len(byAmtAsc) != 3 || byAmtAsc[0].AmountPence != 350 || byAmtAsc[2].AmountPence != 5000 {
+		t.Fatalf("ListTransactions amount ASC: got %+v, err=%v", byAmtAsc, err)
+	}
 }

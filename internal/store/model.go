@@ -93,11 +93,13 @@ type TransactionFilter struct {
 	Search            string
 	UncategorizedOnly bool
 	IncludeTransfers  bool
+	SortBy            string // "date" (default) or "amount"
+	SortDir           string // "desc" (default) or "asc"
 	Limit             int
 	Offset            int
 }
 
-//line docs/02-Domain-and-Database.md:193
+//line docs/02-Domain-and-Database.md:195
 // FormatGBP formats integer pence as a British Pound string with thousand separators.
 func FormatGBP(pence int64) string {
 	neg := pence < 0

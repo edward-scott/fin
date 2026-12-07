@@ -178,6 +178,8 @@ type TransactionFilter struct {
 	Search            string
 	UncategorizedOnly bool
 	IncludeTransfers  bool
+	SortBy            string // "date" (default) or "amount"
+	SortDir           string // "desc" (default) or "asc"
 	Limit             int
 	Offset            int
 }
@@ -853,6 +855,22 @@ func (s *SQLiteStore) CountTransactions(ctx context.Context, f TransactionFilter
 	return total, err
 }
 
+func buildTransactionOrderBy(f TransactionFilter) string {
+	dir := strings.ToLower(strings.TrimSpace(f.SortDir))
+	switch strings.ToLower(strings.TrimSpace(f.SortBy)) {
+	case "amount":
+		if dir == "asc" {
+			return " ORDER BY t.amount_pence ASC, t.tx_date DESC, t.id DESC"
+		}
+		return " ORDER BY t.amount_pence DESC, t.tx_date DESC, t.id DESC"
+	default:
+		if dir == "asc" {
+			return " ORDER BY t.tx_date ASC, t.id ASC"
+		}
+		return " ORDER BY t.tx_date DESC, t.id DESC"
+	}
+}
+
 func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter) ([]Transaction, error) {
 	whereClause, args := buildTransactionWhere(f)
 
@@ -861,7 +879,7 @@ func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter)
 		       t.description, t.amount_pence, t.balance_pence, t.reference,
 		       t.dedup_hash, t.is_transfer, t.notes, t.created_at
 		FROM transactions t
-		JOIN accounts a ON a.id = t.account_id` + whereClause + ` ORDER BY t.tx_date DESC, t.id DESC`
+		JOIN accounts a ON a.id = t.account_id` + whereClause + buildTransactionOrderBy(f)
 	if f.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, f.Limit)

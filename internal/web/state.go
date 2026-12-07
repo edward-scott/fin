@@ -69,6 +69,8 @@ type Signals struct {
 	Search            string    `json:"search"`
 	UncategorizedOnly bool      `json:"uncategorizedOnly"`
 	IncludeTransfers  bool      `json:"includeTransfers"`
+	TxSortBy          string    `json:"txSortBy"`
+	TxSortDir         string    `json:"txSortDir"`
 	TxLimit           FlexInt64 `json:"txLimit"`
 
 	// Category creation & editing signals
@@ -100,6 +102,8 @@ func DefaultSignals() Signals {
 	return Signals{
 		Tab:              "dashboard",
 		IncludeTransfers: true,
+		TxSortBy:         "date",
+		TxSortDir:        "desc",
 		TxLimit:          txChunkSize,
 		NewCatColor:      "#0a6ed1",
 		RulePriority:     100,
@@ -111,6 +115,16 @@ func (s *Signals) normalize() {
 	case "dashboard", "transactions", "categories", "rules", "import":
 	default:
 		s.Tab = "dashboard"
+	}
+	switch s.TxSortBy {
+	case "date", "amount":
+	default:
+		s.TxSortBy = "date"
+	}
+	switch s.TxSortDir {
+	case "asc", "desc":
+	default:
+		s.TxSortDir = "desc"
 	}
 	if s.TxLimit < txChunkSize {
 		s.TxLimit = txChunkSize

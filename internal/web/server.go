@@ -1,4 +1,4 @@
-//line docs/05-Web-Server-and-Datastar.md:278
+//line docs/05-Web-Server-and-Datastar.md:292
 package web
 
 import (
@@ -131,7 +131,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /rules/apply", s.handleApplyRules)
 }
 
-//line docs/05-Web-Server-and-Datastar.md:419
+//line docs/05-Web-Server-and-Datastar.md:433
 func (s *Server) readSignals(r *http.Request) Signals {
 	sig := DefaultSignals()
 	_ = datastar.ReadSignals(r, &sig)
@@ -195,6 +195,8 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 		Search:            sig.Search,
 		UncategorizedOnly: sig.UncategorizedOnly,
 		IncludeTransfers:  sig.IncludeTransfers,
+		SortBy:            sig.TxSortBy,
+		SortDir:           sig.TxSortDir,
 	}
 	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
 		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))
@@ -298,6 +300,8 @@ func (s *Server) handleTransactionsMore(w http.ResponseWriter, r *http.Request) 
 		Search:            sig.Search,
 		UncategorizedOnly: sig.UncategorizedOnly,
 		IncludeTransfers:  sig.IncludeTransfers,
+		SortBy:            sig.TxSortBy,
+		SortDir:           sig.TxSortDir,
 	}
 	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
 		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))
@@ -464,7 +468,7 @@ func (s *Server) renderAppSSE(w http.ResponseWriter, r *http.Request, sig Signal
 	_ = sse.PatchElements(buf.String())
 	_ = sse.PatchSignals([]byte(data.SignalsJSON))
 }
-//line docs/05-Web-Server-and-Datastar.md:758
+//line docs/05-Web-Server-and-Datastar.md:776
 func (s *Server) handleImportCSV(w http.ResponseWriter, r *http.Request) {
 	sig := DefaultSignals()
 	sig.Tab = "import"
@@ -598,7 +602,7 @@ func (s *Server) seedSampleRulesIfEmpty(ctx context.Context) error {
 	addRule("SALARY", false, "lloyds", "Salary", false, 70)
 	return nil
 }
-//line docs/05-Web-Server-and-Datastar.md:896
+//line docs/05-Web-Server-and-Datastar.md:914
 func (s *Server) handleSetTransactionCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	txID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -740,7 +744,7 @@ func (s *Server) handleSplitClose(w http.ResponseWriter, r *http.Request) {
 	sig.SplitRows = nil
 	s.renderAppSSE(w, r, sig, nil, nil)
 }
-//line docs/05-Web-Server-and-Datastar.md:1042
+//line docs/05-Web-Server-and-Datastar.md:1060
 func (s *Server) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	var parentPtr *int64
