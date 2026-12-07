@@ -1,0 +1,57 @@
+{{range .Transactions}}
+{{$tx := .}}
+<tr id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
+  <td><span class="fin-num">{{.TxDate}}</span></td>
+  <td>
+    <div>
+      <span class="fin-badge fin-badge-{{.Institution}}">{{upper .Institution}}</span>
+      <div class="fin-muted">{{.AccountName}}</div>
+    </div>
+  </td>
+  <td>
+    <div>
+      <strong>{{.Description}}</strong>
+      {{if .IsTransfer}}<span class="fin-badge fin-badge-transfer">Transfer / Ignored</span>{{end}}
+      {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
+    </div>
+  </td>
+  <td class="fin-num">
+    <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
+      {{gbp .AmountPence}}
+    </span>
+  </td>
+  <td>
+    {{if .IsSplit}}
+    <div>
+      <span class="fin-badge fin-badge-split">Split ({{len .Allocations}})</span>
+      {{range .Allocations}}
+      <div class="fin-muted">
+        <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
+        {{.CategoryName}}: {{gbp .AmountPence}}{{if .Memo}} ({{.Memo}}){{end}}
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <select class="fin-native-select"
+      data-on:change="@post('/transactions/{{$tx.ID}}/category?categoryId=' + evt.target.value)">
+      <option value="0" {{if eq $tx.SingleCategoryID 0}}selected{{end}}>-- Uncategorized --</option>
+      {{range $.Report.CategoryOptions}}
+      <option value="{{.ID}}" {{if eq .ID $tx.SingleCategoryID}}selected{{end}}>{{.FullPath}}</option>
+      {{end}}
+    </select>
+    {{end}}
+  </td>
+  <td>
+    <div class="fin-actions-inline">
+      <button type="button" class="fin-btn"
+        data-on:click="@post('/transactions/{{.ID}}/split/open')">
+        Split
+      </button>
+      <button type="button" class="fin-btn {{if .IsTransfer}}fin-btn-attention{{end}}"
+        data-on:click="@post('/transactions/{{.ID}}/transfer')">
+        {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
+      </button>
+    </div>
+  </td>
+</tr>
+{{end}}

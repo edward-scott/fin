@@ -1,0 +1,19 @@
+{{range .DashItems}}
+<tr>
+  <td><span class="fin-num">{{.TxDate}}</span></td>
+  <td>
+    <div>
+      <strong>{{.Description}}</strong>
+      {{if .IsSplit}}<span class="fin-badge fin-badge-split">Split</span>{{end}}
+      {{if .Memo}}<div class="fin-muted">{{.Memo}}</div>{{end}}
+      <div class="fin-muted">{{.AccountName}}</div>
+    </div>
+  </td>
+  <td>
+    <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>{{.CategoryPath}}
+  </td>
+  <td class="fin-num">
+    <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .AmountPence}}</span>
+  </td>
+</tr>
+{{end}}

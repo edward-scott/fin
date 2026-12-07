@@ -1,4 +1,4 @@
-//line docs/05-Web-Server-and-Datastar.md:279
+//line docs/05-Web-Server-and-Datastar.md:278
 package web
 
 import (
@@ -101,6 +101,9 @@ func (s *Server) registerRoutes() {
 
 	// Datastar full-page regeneration endpoint (filters, tabs, drill-down)
 	s.mux.HandleFunc("GET /app", s.handleRefresh)
+	// Progressive infinite-scroll chunk endpoints triggered by data-on-intersect
+	s.mux.HandleFunc("GET /transactions/more", s.handleTransactionsMore)
+	s.mux.HandleFunc("GET /dashboard/items/more", s.handleDashboardItemsMore)
 
 	// CSV import endpoints
 	s.mux.HandleFunc("POST /import", s.handleImportCSV)
@@ -128,7 +131,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /rules/apply", s.handleApplyRules)
 }
 
-//line docs/05-Web-Server-and-Datastar.md:417
+//line docs/05-Web-Server-and-Datastar.md:419
 func (s *Server) readSignals(r *http.Request) Signals {
 	sig := DefaultSignals()
 	_ = datastar.ReadSignals(r, &sig)
@@ -202,29 +205,32 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 		return PageData{}, err
 	}
 
-	pageSize := int(sig.TxPageSize)
-	totalPages := 1
-	if txTotalCount > 0 {
-		totalPages = (txTotalCount + pageSize - 1) / pageSize
-	}
-	page := int(sig.TxPage)
-	if page > totalPages {
-		page = totalPages
-		sig.TxPage = FlexInt64(page)
-	}
-
 	var txs []store.Transaction
-	var startRow, endRow int
+	var txHasMore bool
+	var txNextOffset int
 	if sig.Tab == "transactions" && txTotalCount > 0 {
-		offset := (page - 1) * pageSize
-		txFilter.Limit = pageSize
-		txFilter.Offset = offset
+		txFilter.Limit = int(sig.TxLimit)
+		txFilter.Offset = 0
 		txs, err = s.store.ListTransactions(ctx, txFilter)
 		if err != nil {
 			return PageData{}, err
 		}
-		startRow = offset + 1
-		endRow = offset + len(txs)
+		txNextOffset = len(txs)
+		txHasMore = txNextOffset < txTotalCount
+	}
+
+	var dashItems []report.ItemLine
+	dashItemsTotal := len(rep.SelectedItems)
+	var dashItemsHasMore bool
+	var dashItemsNextOffset int
+	if sig.Tab == "dashboard" && dashItemsTotal > 0 {
+		limit := txChunkSize
+		if limit > dashItemsTotal {
+			limit = dashItemsTotal
+		}
+		dashItems = rep.SelectedItems[:limit]
+		dashItemsNextOffset = limit
+		dashItemsHasMore = limit < dashItemsTotal
 	}
 
 	var splitTx *store.Transaction
@@ -247,26 +253,174 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 
 	sigBytes, _ := json.Marshal(sig)
 	return PageData{
-		RenderSeq:         s.renderSeq.Add(1),
-		Signals:           sig,
-		SignalsJSON:       string(sigBytes),
-		Flash:             flash,
-		LastImport:        lastImport,
-		Accounts:          accounts,
-		Categories:        categories,
-		Rules:             ruleList,
-		Transactions:      txs,
-		TxTotalCount:      txTotalCount,
-		TxPage:            page,
-		TxPageSize:        pageSize,
-		TxTotalPages:      totalPages,
-		TxStartRow:        startRow,
-		TxEndRow:          endRow,
-		Report:            rep,
-		SplitTransaction:  splitTx,
-		SplitRemainingGBP: splitRemGBP,
-		SplitRemainingErr: splitRemErr,
+		RenderSeq:           s.renderSeq.Add(1),
+		Signals:             sig,
+		SignalsJSON:         string(sigBytes),
+		Flash:               flash,
+		LastImport:          lastImport,
+		Accounts:            accounts,
+		Categories:          categories,
+		Rules:               ruleList,
+		Transactions:        txs,
+		TxTotalCount:        txTotalCount,
+		TxHasMore:           txHasMore,
+		TxNextOffset:        txNextOffset,
+		DashItems:           dashItems,
+		DashItemsTotal:      dashItemsTotal,
+		DashItemsHasMore:    dashItemsHasMore,
+		DashItemsNextOffset: dashItemsNextOffset,
+		Report:              rep,
+		SplitTransaction:    splitTx,
+		SplitRemainingGBP:   splitRemGBP,
+		SplitRemainingErr:   splitRemErr,
 	}, nil
+}
+
+func (s *Server) handleTransactionsMore(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	sig := s.readSignals(r)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+
+	categories, err := s.store.ListCategories(ctx)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	_, _, _, opts := report.BuildTree(categories)
+
+	txFilter := store.TransactionFilter{
+		DateFrom:          sig.DateFrom,
+		DateTo:            sig.DateTo,
+		AccountID:         int64(sig.AccountID),
+		Search:            sig.Search,
+		UncategorizedOnly: sig.UncategorizedOnly,
+		IncludeTransfers:  sig.IncludeTransfers,
+	}
+	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
+		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))
+	}
+
+	txTotalCount, err := s.store.CountTransactions(ctx, txFilter)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	txFilter.Limit = txChunkSize
+	txFilter.Offset = offset
+	txs, err := s.store.ListTransactions(ctx, txFilter)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	nextOffset := offset + len(txs)
+	hasMore := nextOffset < txTotalCount && len(txs) > 0
+	if int64(nextOffset) > int64(sig.TxLimit) {
+		sig.TxLimit = FlexInt64(nextOffset)
+	}
+
+	data := PageData{
+		Signals:      sig,
+		Transactions: txs,
+		TxTotalCount: txTotalCount,
+		TxHasMore:    hasMore,
+		TxNextOffset: nextOffset,
+		Report:       report.Summary{CategoryOptions: opts},
+	}
+
+	var rowsBuf bytes.Buffer
+	if len(txs) > 0 {
+		if err := s.templates.ExecuteTemplate(&rowsBuf, "tx_rows.html", data); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	sse := datastar.NewSSE(w, r)
+	if rowsBuf.Len() > 0 {
+		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-transactions-body"), datastar.WithModeAppend())
+	}
+	if hasMore {
+		sentinel := fmt.Sprintf(
+			`<div id="tx-load-more" class="fin-load-more" data-on-intersect__once="@get('/transactions/more?offset=%d')">Loading more transactions (%d of %d)...</div>`,
+			nextOffset, nextOffset, txTotalCount,
+		)
+		_ = sse.PatchElements(sentinel, datastar.WithSelector("#tx-load-more"), datastar.WithModeReplace())
+	} else {
+		_ = sse.PatchElements("", datastar.WithSelector("#tx-load-more"), datastar.WithModeRemove())
+	}
+	_ = sse.PatchSignals([]byte(fmt.Sprintf(`{"txLimit":%d}`, sig.TxLimit)))
+}
+
+func (s *Server) handleDashboardItemsMore(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	sig := s.readSignals(r)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+
+	categories, err := s.store.ListCategories(ctx)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	reportTxs, err := s.store.ListTransactions(ctx, store.TransactionFilter{
+		DateFrom:         sig.DateFrom,
+		DateTo:           sig.DateTo,
+		AccountID:        int64(sig.AccountID),
+		IncludeTransfers: true,
+	})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	rep := report.Build(categories, reportTxs, int64(sig.CategoryID))
+	total := len(rep.SelectedItems)
+
+	var chunk []report.ItemLine
+	if offset < total {
+		end := offset + txChunkSize
+		if end > total {
+			end = total
+		}
+		chunk = rep.SelectedItems[offset:end]
+	}
+	nextOffset := offset + len(chunk)
+	hasMore := nextOffset < total && len(chunk) > 0
+
+	data := PageData{
+		DashItems:           chunk,
+		DashItemsTotal:      total,
+		DashItemsHasMore:    hasMore,
+		DashItemsNextOffset: nextOffset,
+	}
+
+	var rowsBuf bytes.Buffer
+	if len(chunk) > 0 {
+		if err := s.templates.ExecuteTemplate(&rowsBuf, "dash_item_rows.html", data); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	sse := datastar.NewSSE(w, r)
+	if rowsBuf.Len() > 0 {
+		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-dashboard-items-body"), datastar.WithModeAppend())
+	}
+	if hasMore {
+		sentinel := fmt.Sprintf(
+			`<div id="dash-items-load-more" class="fin-load-more" data-on-intersect__once="@get('/dashboard/items/more?offset=%d')">Loading more items (%d of %d)...</div>`,
+			nextOffset, nextOffset, total,
+		)
+		_ = sse.PatchElements(sentinel, datastar.WithSelector("#dash-items-load-more"), datastar.WithModeReplace())
+	} else {
+		_ = sse.PatchElements("", datastar.WithSelector("#dash-items-load-more"), datastar.WithModeRemove())
+	}
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -310,7 +464,7 @@ func (s *Server) renderAppSSE(w http.ResponseWriter, r *http.Request, sig Signal
 	_ = sse.PatchElements(buf.String())
 	_ = sse.PatchSignals([]byte(data.SignalsJSON))
 }
-//line docs/05-Web-Server-and-Datastar.md:605
+//line docs/05-Web-Server-and-Datastar.md:758
 func (s *Server) handleImportCSV(w http.ResponseWriter, r *http.Request) {
 	sig := DefaultSignals()
 	sig.Tab = "import"
@@ -444,7 +598,7 @@ func (s *Server) seedSampleRulesIfEmpty(ctx context.Context) error {
 	addRule("SALARY", false, "lloyds", "Salary", false, 70)
 	return nil
 }
-//line docs/05-Web-Server-and-Datastar.md:743
+//line docs/05-Web-Server-and-Datastar.md:896
 func (s *Server) handleSetTransactionCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	txID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -586,7 +740,7 @@ func (s *Server) handleSplitClose(w http.ResponseWriter, r *http.Request) {
 	sig.SplitRows = nil
 	s.renderAppSSE(w, r, sig, nil, nil)
 }
-//line docs/05-Web-Server-and-Datastar.md:889
+//line docs/05-Web-Server-and-Datastar.md:1042
 func (s *Server) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	var parentPtr *int64

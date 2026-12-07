@@ -69,8 +69,7 @@ type Signals struct {
 	Search            string    `json:"search"`
 	UncategorizedOnly bool      `json:"uncategorizedOnly"`
 	IncludeTransfers  bool      `json:"includeTransfers"`
-	TxPage            FlexInt64 `json:"txPage"`
-	TxPageSize        FlexInt64 `json:"txPageSize"`
+	TxLimit           FlexInt64 `json:"txLimit"`
 
 	// Category creation & editing signals
 	NewCatName      string    `json:"newCatName"`
@@ -94,13 +93,14 @@ type Signals struct {
 	SplitRows []SplitRowSignal `json:"splitRows"`
 }
 
+const txChunkSize = 50
+
 // DefaultSignals initializes sensible defaults for a fresh page load.
 func DefaultSignals() Signals {
 	return Signals{
 		Tab:              "dashboard",
 		IncludeTransfers: true,
-		TxPage:           1,
-		TxPageSize:       50,
+		TxLimit:          txChunkSize,
 		NewCatColor:      "#0a6ed1",
 		RulePriority:     100,
 	}
@@ -112,13 +112,11 @@ func (s *Signals) normalize() {
 	default:
 		s.Tab = "dashboard"
 	}
-	if s.TxPage < 1 {
-		s.TxPage = 1
+	if s.TxLimit < txChunkSize {
+		s.TxLimit = txChunkSize
 	}
-	switch s.TxPageSize {
-	case 25, 50, 100, 250:
-	default:
-		s.TxPageSize = 50
+	if s.TxLimit > 5000 {
+		s.TxLimit = 5000
 	}
 	if strings.TrimSpace(s.NewCatColor) == "" {
 		s.NewCatColor = "#0a6ed1"
@@ -144,14 +142,15 @@ type PageData struct {
 	Accounts          []store.Account
 	Categories        []store.Category
 	Rules             []store.Rule
-	Transactions      []store.Transaction
-	TxTotalCount      int
-	TxPage            int
-	TxPageSize        int
-	TxTotalPages      int
-	TxStartRow        int
-	TxEndRow          int
-	Report            report.Summary
+	Transactions        []store.Transaction
+	TxTotalCount        int
+	TxHasMore           bool
+	TxNextOffset        int
+	DashItems           []report.ItemLine
+	DashItemsTotal      int
+	DashItemsHasMore    bool
+	DashItemsNextOffset int
+	Report              report.Summary
 	SplitTransaction  *store.Transaction
 	SplitRemainingGBP string
 	SplitRemainingErr bool
