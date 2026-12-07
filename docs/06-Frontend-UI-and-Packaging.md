@@ -322,6 +322,13 @@ body {
   cursor: pointer;
 }
 
+ui5-table-cell .fin-native-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .fin-flash {
   margin-bottom: 1rem;
 }
@@ -1081,12 +1088,12 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     {{else}}
     <ui5-table id="tbl-transactions" overflow-mode="Scroll">
       <ui5-table-header-row slot="headerRow">
-        <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Account</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Description</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Amount</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Category / Split</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
+        <ui5-table-header-cell width="115px"><span>Date</span></ui5-table-header-cell>
+        <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
+        <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
+        <ui5-table-header-cell width="110px"><span>Amount</span></ui5-table-header-cell>
+        <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
+        <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
       </ui5-table-header-row>
       {{template "tx_rows.html" .}}
     </ui5-table>

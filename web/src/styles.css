@@ -85,6 +85,13 @@ body {
   cursor: pointer;
 }
 
+ui5-table-cell .fin-native-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .fin-flash {
   margin-bottom: 1rem;
 }
