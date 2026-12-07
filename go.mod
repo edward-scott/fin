@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/andybalholm/brotli v1.3.0
 	github.com/starfederation/datastar-go v1.2.2
+	github.com/valyala/quicktemplate v1.8.0
 	modernc.org/sqlite v1.63.0
 )
 
@@ -22,3 +23,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+tool github.com/valyala/quicktemplate/qtc

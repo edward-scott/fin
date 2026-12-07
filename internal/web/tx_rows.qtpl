@@ -1,0 +1,64 @@
+{% import (
+	"strings"
+	"fin/internal/store"
+) %}
+
+{% func TxRows(data PageData) %}{% for _, tx := range data.Transactions %}
+<ui5-table-row id="tx-row-{%dl tx.ID %}" class="{% if tx.IsTransfer %}fin-transfer-row{% endif %}">
+  <ui5-table-cell><span class="fin-num">{%s tx.TxDate %}</span></ui5-table-cell>
+  <ui5-table-cell>
+    <div>
+      <ui5-tag design="Set2" color-scheme="{% if tx.Institution == "lloyds" %}8{% elseif tx.Institution == "barclays" %}5{% else %}6{% endif %}">
+        {%s strings.ToUpper(tx.Institution) %}
+      </ui5-tag>
+      <div class="fin-muted">{%s tx.AccountName %}</div>
+    </div>
+  </ui5-table-cell>
+  <ui5-table-cell>
+    <div>
+      <strong>{%s tx.Description %}</strong>
+      {% if tx.IsTransfer %}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{% endif %}
+      {% if tx.TxType != "" %}<div class="fin-muted">{%s tx.TxType %}{% if tx.Reference != "" %} · Ref {%s tx.Reference %}{% endif %}</div>{% endif %}
+    </div>
+  </ui5-table-cell>
+  <ui5-table-cell>
+    <span class="fin-num {% if tx.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">
+      {%s store.FormatGBP(tx.AmountPence) %}
+    </span>
+  </ui5-table-cell>
+  <ui5-table-cell>
+    {% if tx.IsSplit() %}
+    <div>
+      <ui5-tag design="Set2" color-scheme="5">Split ({%d len(tx.Allocations) %})</ui5-tag>
+      {% for _, a := range tx.Allocations %}
+      <div class="fin-muted">
+        <span class="fin-swatch" style="background: {%s a.CategoryColor %};"></span>
+        {%s a.CategoryName %}: {%s store.FormatGBP(a.AmountPence) %}{% if a.Memo != "" %} ({%s a.Memo %}){% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    {% code singleID := tx.SingleCategoryID() %}
+    <select class="fin-native-select"
+      data-on:change="@post('/transactions/{%dl tx.ID %}/category?categoryId=' + evt.target.value)">
+      <option value="0"{% if singleID == 0 %} selected{% endif %}>-- Uncategorized --</option>
+      {% for _, opt := range data.Report.CategoryOptions %}
+      <option value="{%dl opt.ID %}"{% if opt.ID == singleID %} selected{% endif %}>{%s opt.FullPath %}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+  </ui5-table-cell>
+  <ui5-table-cell>
+    <div class="fin-actions-inline">
+      <ui5-button design="Transparent" icon="split"
+        data-on:click="@post('/transactions/{%dl tx.ID %}/split/open')">
+        Split
+      </ui5-button>
+      <ui5-button design="{% if tx.IsTransfer %}Attention{% else %}Transparent{% endif %}"
+        data-on:click="@post('/transactions/{%dl tx.ID %}/transfer')">
+        {% if tx.IsTransfer %}Unmark Transfer{% else %}Transfer{% endif %}
+      </ui5-button>
+    </div>
+  </ui5-table-cell>
+</ui5-table-row>
+{% endfor %}{% endfunc %}

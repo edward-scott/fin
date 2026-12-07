@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% func Layout(data PageData) %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -8,6 +8,7 @@
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
-  {{template "app.html" .}}
+  {%= App(data) %}
 </body>
 </html>
+{% endfunc %}

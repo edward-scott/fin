@@ -16,7 +16,7 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY --from=assets /src/internal/static/dist ./internal/static/dist
-RUN go build -trimpath -ldflags="-s -w" -o /out/fin ./cmd/fin
+RUN go tool qtc -dir internal/web && go build -trimpath -ldflags="-s -w" -o /out/fin ./cmd/fin
 
 # Stage 3: Minimal non-root runtime image
 FROM alpine:3.21

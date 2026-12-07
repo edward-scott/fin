@@ -58,7 +58,7 @@ Read the chapters sequentially like a book. The same order is passed to `lmt` wh
 | **3** | [CSV Import Engine](docs/03-CSV-Import.md) | Lloyds Bank UK, Barclays Bank UK & Amex UK CSV formats, auto-detection, occurrence-indexed SHA-256 deduplication, sample CSV fixtures |
 | **4** | [Categorization Rules & Reporting](docs/04-Categorization-and-Reporting.md) | Priority-ordered keyword/regex rule engine, recursive tree roll-ups, per-item category tabulation, Google Charts data serializers |
 | **5** | [Web Server, Datastar & Brotli](docs/05-Web-Server-and-Datastar.md) | Brotli HTTP middleware, Datastar v1 SSE with Brotli compression, full-page regeneration handlers for all application views |
-| **6** | [Frontend UI & Asset Packaging](docs/06-Frontend-UI-and-Packaging.md) | Datastar-style `esbuild` + `//go:embed` pipeline, UI5 Web Components, `<google-chart>`, SAP Horizon styling, server-rendered Go HTML templates |
+| **6** | [Frontend UI & Asset Packaging](docs/06-Frontend-UI-and-Packaging.md) | Datastar-style `esbuild` + `//go:embed` pipeline, UI5 Web Components, `<google-chart>`, SAP Horizon styling, compiled `quicktemplate` views |
 | **7** | [Application Entry Point & Test Suite](docs/07-Application-Entry-and-Tests.md) | CLI entry point (`cmd/fin/main.go`) and unit/integration test suites for storage, CSV import, reporting, Brotli, and Datastar SSE |
 
 ---

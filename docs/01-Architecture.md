@@ -88,7 +88,7 @@ fin/
 │   ├── rules/                             # Keyword & regex auto-categorization engine
 │   ├── report/                            # Tree roll-up, itemized tables, chart JSON
 │   ├── static/                            # //go:embed dist/ assets
-│   └── web/                               # Brotli middleware, Datastar SSE, HTML templates
+│   └── web/                               # Brotli middleware, Datastar SSE, quicktemplate views
 ├── web/                                   # package.json, esbuild script, UI5/Chart entrypoint
 └── testdata/                              # Sample Lloyds, Barclays & Amex UK CSV files
 ```
@@ -97,7 +97,7 @@ fin/
 
 ## 1.4 Build Automation (`Makefile`)
 
-The `Makefile` coordinates our three build stages—**tangle** (`lmt`), **assets** (`esbuild`), and **compile** (`go build`)—along with a reproducibility target (`verify-tangle`) that confirms running `lmt` produces zero warnings and identical source files.
+The `Makefile` coordinates our build stages—**tangle** (`lmt`), **qtc** (`quicktemplate` code generation), **assets** (`esbuild`), and **compile** (`go build`)—along with a reproducibility target (`verify-tangle`) that confirms running `lmt` produces zero warnings and identical source files.
 
 ```makefile Makefile
 LMT := ./lmt/lmt
@@ -110,9 +110,9 @@ CHAPTERS := \
 	docs/06-Frontend-UI-and-Packaging.md \
 	docs/07-Application-Entry-and-Tests.md
 
-.PHONY: all tangle assets build test run weave docker verify-tangle clean
+.PHONY: all tangle qtc assets build test run weave docker verify-tangle clean
 
-all: tangle assets build
+all: tangle qtc assets build
 
 # Ensure the lmt tangler binary exists
 $(LMT):
@@ -122,12 +122,16 @@ $(LMT):
 tangle: $(LMT)
 	$(LMT) $(CHAPTERS)
 
+# Compile quicktemplate (*.qtpl) templates into zero-reflection Go code
+qtc:
+	go tool qtc -dir internal/web
+
 # Bundle Datastar v1, UI5 Web Components, and Google Chart via esbuild
 assets:
 	cd web && npm install --no-audit --no-fund && node build.mjs
 
-# Tidy Go modules and build the self-contained fin binary
-build:
+# Tidy Go modules, compile quicktemplates, and build the self-contained fin binary
+build: qtc
 	go mod tidy
 	go build -o fin ./cmd/fin
 
@@ -221,7 +225,7 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY --from=assets /src/internal/static/dist ./internal/static/dist
-RUN go build -trimpath -ldflags="-s -w" -o /out/fin ./cmd/fin
+RUN go tool qtc -dir internal/web && go build -trimpath -ldflags="-s -w" -o /out/fin ./cmd/fin
 
 # Stage 3: Minimal non-root runtime image
 FROM alpine:3.21

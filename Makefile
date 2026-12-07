@@ -8,9 +8,9 @@ CHAPTERS := \
 	docs/06-Frontend-UI-and-Packaging.md \
 	docs/07-Application-Entry-and-Tests.md
 
-.PHONY: all tangle assets build test run weave docker verify-tangle clean
+.PHONY: all tangle qtc assets build test run weave docker verify-tangle clean
 
-all: tangle assets build
+all: tangle qtc assets build
 
 # Ensure the lmt tangler binary exists
 $(LMT):
@@ -20,12 +20,16 @@ $(LMT):
 tangle: $(LMT)
 	$(LMT) $(CHAPTERS)
 
+# Compile quicktemplate (*.qtpl) templates into zero-reflection Go code
+qtc:
+	go tool qtc -dir internal/web
+
 # Bundle Datastar v1, UI5 Web Components, and Google Chart via esbuild
 assets:
 	cd web && npm install --no-audit --no-fund && node build.mjs
 
-# Tidy Go modules and build the self-contained fin binary
-build:
+# Tidy Go modules, compile quicktemplates, and build the self-contained fin binary
+build: qtc
 	go mod tidy
 	go build -o fin ./cmd/fin
 

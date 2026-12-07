@@ -284,9 +284,9 @@ All HTTP routes use Go 1.22+'s standard `http.ServeMux` method and path-paramete
 
 Every handler concludes by calling `s.renderAppSSE(w, r, sig, flash, lastImport)`, which:
 1. Rebuilds the complete `PageData` view model from SQLite.
-2. Executes the `app.html` Go template into an in-memory buffer.
+2. Renders the compiled `quicktemplate` `App(data)` function using pooled byte buffers with zero reflection.
 3. Opens a Datastar SSE stream via `datastar.NewSSE(w, r)` (automatically Brotli-compressed and finalized by `BrotliMiddleware`).
-4. Calls `sse.PatchElements(buf.String())` to morph the entire `#app` container in place and `sse.PatchSignals([]byte(data.SignalsJSON))` to keep client signals synchronized.
+4. Calls `sse.PatchElements(App(data))` to morph the entire `#app` container in place and `sse.PatchSignals([]byte(data.SignalsJSON))` to keep client signals synchronized.
 
 ```go internal/web/server.go
 package web
@@ -294,11 +294,8 @@ package web
 import (
 	"bytes"
 	"context"
-	"embed"
 	"encoding/json"
 	"fmt"
-	"html"
-	"html/template"
 	"io"
 	"net/http"
 	"os"
@@ -316,60 +313,18 @@ import (
 	"fin/internal/store"
 )
 
-//go:embed templates/*.html
-var templateFS embed.FS
-
 // Server serves the Fin web application.
 type Server struct {
 	store     store.Store
-	templates *template.Template
 	mux       *http.ServeMux
 	sampleDir string
 	renderSeq atomic.Int64
 }
 
-// NewServer constructs the HTTP server, parses embedded HTML templates, and mounts all routes.
+// NewServer constructs the HTTP server and mounts all routes.
 func NewServer(st store.Store, sampleDir string) (*Server, error) {
-	funcMap := template.FuncMap{
-		"gbp":         store.FormatGBP,
-		"poundsInput": store.FormatPoundsInput,
-		"pct": func(v float64) string {
-			return fmt.Sprintf("%.1f%%", v)
-		},
-		"indentPx": func(depth int) int {
-			return depth * 22
-		},
-		"add": func(a, b int) int {
-			return a + b
-		},
-		"sub": func(a, b int) int {
-			return a - b
-		},
-		"derefInt64": func(p *int64) int64 {
-			if p == nil {
-				return 0
-			}
-			return *p
-		},
-		"eqInt64": func(a int64, b FlexInt64) bool {
-			return a == int64(b)
-		},
-		"upper": strings.ToUpper,
-		// jsonAttr safely HTML-escapes JSON attribute values (avoiding Go html/template's
-		// URL percent-encoding on <google-chart data="..."> attributes).
-		"jsonAttr": func(name, val string) template.HTMLAttr {
-			return template.HTMLAttr(fmt.Sprintf(`%s="%s"`, name, html.EscapeString(val)))
-		},
-	}
-
-	tmpl, err := template.New("").Funcs(funcMap).ParseFS(templateFS, "templates/*.html")
-	if err != nil {
-		return nil, fmt.Errorf("parse templates: %w", err)
-	}
-
 	s := &Server{
 		store:     st,
-		templates: tmpl,
 		mux:       http.NewServeMux(),
 		sampleDir: sampleDir,
 	}
@@ -634,17 +589,9 @@ func (s *Server) handleTransactionsMore(w http.ResponseWriter, r *http.Request) 
 		Report:       report.Summary{CategoryOptions: opts},
 	}
 
-	var rowsBuf bytes.Buffer
-	if len(txs) > 0 {
-		if err := s.templates.ExecuteTemplate(&rowsBuf, "tx_rows.html", data); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
-
 	sse := datastar.NewSSE(w, r)
-	if rowsBuf.Len() > 0 {
-		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-transactions"), datastar.WithModeAppend())
+	if len(txs) > 0 {
+		_ = sse.PatchElements(TxRows(data), datastar.WithSelector("#tbl-transactions"), datastar.WithModeAppend())
 	}
 	if hasMore {
 		sentinel := fmt.Sprintf(
@@ -702,17 +649,9 @@ func (s *Server) handleDashboardItemsMore(w http.ResponseWriter, r *http.Request
 		DashItemsNextOffset: nextOffset,
 	}
 
-	var rowsBuf bytes.Buffer
-	if len(chunk) > 0 {
-		if err := s.templates.ExecuteTemplate(&rowsBuf, "dash_item_rows.html", data); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
-
 	sse := datastar.NewSSE(w, r)
-	if rowsBuf.Len() > 0 {
-		_ = sse.PatchElements(rowsBuf.String(), datastar.WithSelector("#tbl-dashboard-items"), datastar.WithModeAppend())
+	if len(chunk) > 0 {
+		_ = sse.PatchElements(DashItemRows(data), datastar.WithSelector("#tbl-dashboard-items"), datastar.WithModeAppend())
 	}
 	if hasMore {
 		sentinel := fmt.Sprintf(
@@ -737,9 +676,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.templates.ExecuteTemplate(w, "layout.html", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	WriteLayout(w, data)
 }
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
@@ -756,14 +693,8 @@ func (s *Server) renderAppSSE(w http.ResponseWriter, r *http.Request, sig Signal
 		return
 	}
 
-	var buf bytes.Buffer
-	if err := s.templates.ExecuteTemplate(&buf, "app.html", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
 	sse := datastar.NewSSE(w, r)
-	_ = sse.PatchElements(buf.String())
+	_ = sse.PatchElements(App(data))
 	_ = sse.PatchSignals([]byte(data.SignalsJSON))
 }
 ```
