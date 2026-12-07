@@ -96,7 +96,7 @@ import (
 type Account struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
-	Institution string `json:"institution"` // "lloyds" or "amex"
+	Institution string `json:"institution"` // "lloyds", "barclays", or "amex"
 	AccountRef  string `json:"account_ref"`
 	Currency    string `json:"currency"` // "GBP"
 	CreatedAt   string `json:"created_at"`
@@ -161,7 +161,7 @@ type Rule struct {
 	ID           int64  `json:"id"`
 	Pattern      string `json:"pattern"`
 	IsRegex      bool   `json:"is_regex"`
-	Institution  string `json:"institution"` // "", "lloyds", or "amex"
+	Institution  string `json:"institution"` // "", "lloyds", "barclays", or "amex"
 	CategoryID   *int64 `json:"category_id,omitempty"`
 	CategoryName string `json:"category_name,omitempty"`
 	MarkTransfer bool   `json:"mark_transfer"`
@@ -178,6 +178,8 @@ type TransactionFilter struct {
 	Search            string
 	UncategorizedOnly bool
 	IncludeTransfers  bool
+	Limit             int
+	Offset            int
 }
 
 <<<currency helpers>>>
@@ -336,6 +338,7 @@ type Store interface {
 	// Transactions & Allocations (1-to-1 and multi-category splits)
 	InsertTransaction(ctx context.Context, tx Transaction) (id int64, inserted bool, err error)
 	GetTransaction(ctx context.Context, id int64) (Transaction, error)
+	CountTransactions(ctx context.Context, filter TransactionFilter) (int, error)
 	ListTransactions(ctx context.Context, filter TransactionFilter) ([]Transaction, error)
 	SetTransactionCategory(ctx context.Context, txID, categoryID int64) error
 	SetTransactionAllocations(ctx context.Context, txID int64, allocs []Allocation) error
@@ -395,6 +398,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(tx_date);
+CREATE INDEX IF NOT EXISTS idx_transactions_date_id ON transactions(tx_date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id);
 
 CREATE TABLE IF NOT EXISTS transaction_allocations (
@@ -798,7 +802,7 @@ func (s *SQLiteStore) GetTransaction(ctx context.Context, id int64) (Transaction
 	return t, nil
 }
 
-func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter) ([]Transaction, error) {
+func buildTransactionWhere(f TransactionFilter) (string, []any) {
 	var where []string
 	var args []any
 
@@ -836,16 +840,36 @@ func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter)
 		))
 	}
 
+	if len(where) == 0 {
+		return "", args
+	}
+	return " WHERE " + strings.Join(where, " AND "), args
+}
+
+func (s *SQLiteStore) CountTransactions(ctx context.Context, f TransactionFilter) (int, error) {
+	whereClause, args := buildTransactionWhere(f)
+	var total int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM transactions t"+whereClause, args...).Scan(&total)
+	return total, err
+}
+
+func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter) ([]Transaction, error) {
+	whereClause, args := buildTransactionWhere(f)
+
 	query := `
 		SELECT t.id, t.account_id, a.name, a.institution, t.tx_date, t.tx_type,
 		       t.description, t.amount_pence, t.balance_pence, t.reference,
 		       t.dedup_hash, t.is_transfer, t.notes, t.created_at
 		FROM transactions t
-		JOIN accounts a ON a.id = t.account_id`
-	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
+		JOIN accounts a ON a.id = t.account_id` + whereClause + ` ORDER BY t.tx_date DESC, t.id DESC`
+	if f.Limit > 0 {
+		query += " LIMIT ?"
+		args = append(args, f.Limit)
+		if f.Offset > 0 {
+			query += " OFFSET ?"
+			args = append(args, f.Offset)
+		}
 	}
-	query += " ORDER BY t.tx_date DESC, t.id DESC"
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

@@ -1,4 +1,4 @@
-//line docs/03-CSV-Import.md:265
+//line docs/03-CSV-Import.md:412
 package importer
 
 import (
@@ -19,9 +19,10 @@ import (
 type Format string
 
 const (
-	FormatUnknown Format = "unknown"
-	FormatLloyds  Format = "lloyds"
-	FormatAmex    Format = "amex"
+	FormatUnknown  Format = "unknown"
+	FormatLloyds   Format = "lloyds"
+	FormatBarclays Format = "barclays"
+	FormatAmex     Format = "amex"
 )
 
 // ImportSummary reports the outcome of importing a single CSV file.
@@ -37,7 +38,7 @@ type ImportSummary struct {
 	Warnings        []string
 }
 
-// DetectFormat inspects normalized CSV header names to identify Lloyds vs Amex exports.
+// DetectFormat inspects normalized CSV header names to identify Lloyds, Barclays, or Amex exports.
 func DetectFormat(headers []string) (Format, map[string]int) {
 	col := make(map[string]int, len(headers))
 	for i, h := range headers {
@@ -56,8 +57,23 @@ func DetectFormat(headers []string) (Format, map[string]int) {
 	}
 
 	_, hasDate := col["date"]
-	_, hasDesc := col["description"]
 	_, hasAmount := col["amount"]
+	_, hasMemo := col["memo"]
+	_, hasSubcategory := col["subcategory"]
+	_, hasAccount := col["account"]
+	if hasDate && hasAmount && hasMemo && (hasSubcategory || hasAccount) {
+		return FormatBarclays, col
+	}
+
+	_, hasMoneyOut := col["money out"]
+	_, hasMoneyIn := col["money in"]
+	_, hasPaidOut := col["paid out"]
+	_, hasPaidIn := col["paid in"]
+	if hasDate && (hasMoneyOut || hasMoneyIn || hasPaidOut || hasPaidIn) {
+		return FormatBarclays, col
+	}
+
+	_, hasDesc := col["description"]
 	if hasDate && hasDesc && hasAmount {
 		return FormatAmex, col
 	}
@@ -65,8 +81,8 @@ func DetectFormat(headers []string) (Format, map[string]int) {
 	return FormatUnknown, col
 }
 
-// ImportCSV parses a Lloyds Bank UK or American Express UK CSV stream, deduplicates entries,
-// inserts new rows into SQLite, and applies active categorization/transfer rules.
+// ImportCSV parses a Lloyds Bank UK, Barclays Bank UK, or American Express UK CSV stream,
+// deduplicates entries, inserts new rows into SQLite, and applies active categorization/transfer rules.
 func ImportCSV(ctx context.Context, st store.Store, filename string, r io.Reader) (ImportSummary, error) {
 	summary := ImportSummary{Filename: filename}
 
@@ -96,10 +112,12 @@ func ImportCSV(ctx context.Context, st store.Store, filename string, r io.Reader
 	switch format {
 	case FormatLloyds:
 		parsed, warnings, err = parseLloyds(col, allRecords[1:])
+	case FormatBarclays:
+		parsed, warnings, err = parseBarclays(col, allRecords[1:])
 	case FormatAmex:
 		parsed, warnings, err = parseAmex(col, allRecords[1:])
 	default:
-		return summary, fmt.Errorf("unrecognized CSV headers %v (expected Lloyds Bank UK or American Express UK format)", allRecords[0])
+		return summary, fmt.Errorf("unrecognized CSV headers %v (expected Lloyds Bank UK, Barclays Bank UK, or American Express UK format)", allRecords[0])
 	}
 	if err != nil {
 		return summary, err

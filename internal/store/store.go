@@ -1,4 +1,4 @@
-//line docs/02-Domain-and-Database.md:314
+//line docs/02-Domain-and-Database.md:316
 package store
 
 import "context"
@@ -24,6 +24,7 @@ type Store interface {
 	// Transactions & Allocations (1-to-1 and multi-category splits)
 	InsertTransaction(ctx context.Context, tx Transaction) (id int64, inserted bool, err error)
 	GetTransaction(ctx context.Context, id int64) (Transaction, error)
+	CountTransactions(ctx context.Context, filter TransactionFilter) (int, error)
 	ListTransactions(ctx context.Context, filter TransactionFilter) ([]Transaction, error)
 	SetTransactionCategory(ctx context.Context, txID, categoryID int64) error
 	SetTransactionAllocations(ctx context.Context, txID int64, allocs []Allocation) error

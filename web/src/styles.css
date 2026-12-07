@@ -257,3 +257,129 @@ body {
   flex-direction: column;
   gap: 0.9rem;
 }
+
+/* High-performance native SAP Horizon data table for large transaction & itemized lists */
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--fin-text);
+}
+
+.fin-table thead th {
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fin-muted);
+  background: #f5f6f7;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--fin-border);
+  white-space: nowrap;
+}
+
+.fin-table tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #eaecef;
+  vertical-align: middle;
+}
+
+.fin-table tbody tr:hover {
+  background-color: #f7f9fb;
+}
+
+.fin-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
+.fin-badge-lloyds {
+  background: #e8f5e9;
+  color: #107e3e;
+  border: 1px solid #b7dfc0;
+}
+
+.fin-badge-barclays {
+  background: #e5f3ff;
+  color: #0057a3;
+  border: 1px solid #b3d7f7;
+}
+
+.fin-badge-amex {
+  background: #eaf4f8;
+  color: #0c5e7d;
+  border: 1px solid #b8dce9;
+}
+
+.fin-badge-transfer {
+  background: #fff3e0;
+  color: #a95200;
+  border: 1px solid #f5cba0;
+  margin-left: 0.35rem;
+}
+
+.fin-badge-split {
+  background: #f1eafb;
+  color: #5d36a3;
+  border: 1px solid #d5c2f2;
+}
+
+.fin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--fin-accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-btn:hover:not(:disabled) {
+  background: rgba(10, 110, 209, 0.08);
+  border-color: rgba(10, 110, 209, 0.25);
+}
+
+.fin-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fin-btn-attention {
+  background: #fff3e0;
+  color: #a95200;
+  border-color: #f0b27a;
+}
+
+.fin-btn-attention:hover:not(:disabled) {
+  background: #ffe8c2;
+  border-color: #e69d5a;
+}
+
+.fin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.25rem;
+  font-size: 0.84rem;
+  color: var(--fin-muted);
+}
+
+.fin-pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

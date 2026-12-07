@@ -1,4 +1,4 @@
-//line docs/02-Domain-and-Database.md:430
+//line docs/02-Domain-and-Database.md:434
 package store
 
 import (
@@ -48,7 +48,7 @@ func (s *SQLiteStore) Close() error {
 	return s.db.Close()
 }
 
-//line docs/02-Domain-and-Database.md:491
+//line docs/02-Domain-and-Database.md:495
 func (s *SQLiteStore) SeedDefaultCategories(ctx context.Context) error {
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories`).Scan(&count); err != nil {
@@ -85,7 +85,7 @@ func (s *SQLiteStore) SeedDefaultCategories(ctx context.Context) error {
 	}
 	return nil
 }
-//line docs/02-Domain-and-Database.md:534
+//line docs/02-Domain-and-Database.md:538
 func (s *SQLiteStore) EnsureAccount(ctx context.Context, name, institution, accountRef, currency string) (Account, error) {
 	if currency == "" {
 		currency = "GBP"
@@ -133,7 +133,7 @@ func (s *SQLiteStore) ListAccounts(ctx context.Context) ([]Account, error) {
 	}
 	return out, rows.Err()
 }
-//line docs/02-Domain-and-Database.md:588
+//line docs/02-Domain-and-Database.md:592
 func (s *SQLiteStore) CreateCategory(ctx context.Context, parentID *int64, name, color string) (Category, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -275,7 +275,7 @@ func (s *SQLiteStore) ListCategories(ctx context.Context) ([]Category, error) {
 	}
 	return out, rows.Err()
 }
-//line docs/02-Domain-and-Database.md:738
+//line docs/02-Domain-and-Database.md:742
 func (s *SQLiteStore) InsertTransaction(ctx context.Context, tx Transaction) (int64, bool, error) {
 	var bal sql.NullInt64
 	if tx.BalancePence != nil {
@@ -339,7 +339,7 @@ func (s *SQLiteStore) GetTransaction(ctx context.Context, id int64) (Transaction
 	return t, nil
 }
 
-func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter) ([]Transaction, error) {
+func buildTransactionWhere(f TransactionFilter) (string, []any) {
 	var where []string
 	var args []any
 
@@ -377,16 +377,36 @@ func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter)
 		))
 	}
 
+	if len(where) == 0 {
+		return "", args
+	}
+	return " WHERE " + strings.Join(where, " AND "), args
+}
+
+func (s *SQLiteStore) CountTransactions(ctx context.Context, f TransactionFilter) (int, error) {
+	whereClause, args := buildTransactionWhere(f)
+	var total int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM transactions t"+whereClause, args...).Scan(&total)
+	return total, err
+}
+
+func (s *SQLiteStore) ListTransactions(ctx context.Context, f TransactionFilter) ([]Transaction, error) {
+	whereClause, args := buildTransactionWhere(f)
+
 	query := `
 		SELECT t.id, t.account_id, a.name, a.institution, t.tx_date, t.tx_type,
 		       t.description, t.amount_pence, t.balance_pence, t.reference,
 		       t.dedup_hash, t.is_transfer, t.notes, t.created_at
 		FROM transactions t
-		JOIN accounts a ON a.id = t.account_id`
-	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
+		JOIN accounts a ON a.id = t.account_id` + whereClause + ` ORDER BY t.tx_date DESC, t.id DESC`
+	if f.Limit > 0 {
+		query += " LIMIT ?"
+		args = append(args, f.Limit)
+		if f.Offset > 0 {
+			query += " OFFSET ?"
+			args = append(args, f.Offset)
+		}
 	}
-	query += " ORDER BY t.tx_date DESC, t.id DESC"
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -542,7 +562,7 @@ func (s *SQLiteStore) UpdateTransactionNotes(ctx context.Context, txID int64, no
 	_, err := s.db.ExecContext(ctx, `UPDATE transactions SET notes = ? WHERE id = ?`, strings.TrimSpace(notes), txID)
 	return err
 }
-//line docs/02-Domain-and-Database.md:1011
+//line docs/02-Domain-and-Database.md:1035
 func (s *SQLiteStore) CreateRule(ctx context.Context, r Rule) (Rule, error) {
 	r.Pattern = strings.TrimSpace(r.Pattern)
 	if r.Pattern == "" {

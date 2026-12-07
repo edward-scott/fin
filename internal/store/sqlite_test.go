@@ -110,4 +110,30 @@ func TestCategoryTreeCycleProtectionAndSplits(t *testing.T) {
 	if !got.IsSplit() || len(got.Allocations) != 2 {
 		t.Fatalf("expected 2 split allocations, got %+v", got.Allocations)
 	}
+
+	// Insert two more uncategorized transactions to verify CountTransactions and Limit/Offset pagination.
+	for i, desc := range []string{"COFFEE ONE", "COFFEE TWO"} {
+		if _, _, err := st.InsertTransaction(ctx, store.Transaction{
+			AccountID:   acct.ID,
+			TxDate:      "2026-02-1" + string(rune('1'+i)),
+			Description: desc,
+			AmountPence: 350,
+			DedupHash:   "hash-page-" + desc,
+		}); err != nil {
+			t.Fatalf("InsertTransaction %s: %v", desc, err)
+		}
+	}
+	total, err := st.CountTransactions(ctx, store.TransactionFilter{IncludeTransfers: true})
+	if err != nil || total != 3 {
+		t.Fatalf("CountTransactions all: got %d, err=%v", total, err)
+	}
+	uncat, err := st.CountTransactions(ctx, store.TransactionFilter{UncategorizedOnly: true, IncludeTransfers: false})
+	if err != nil || uncat != 2 {
+		t.Fatalf("CountTransactions uncategorized: got %d, err=%v", uncat, err)
+	}
+	// Dates in DESC order: 2026-02-15 (offset 0), 2026-02-12 COFFEE TWO (offset 1), 2026-02-11 COFFEE ONE (offset 2).
+	page2, err := st.ListTransactions(ctx, store.TransactionFilter{IncludeTransfers: true, Limit: 1, Offset: 1})
+	if err != nil || len(page2) != 1 || page2[0].Description != "COFFEE TWO" {
+		t.Fatalf("ListTransactions Limit/Offset: got %+v, err=%v", page2, err)
+	}
 }

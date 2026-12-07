@@ -69,6 +69,8 @@ type Signals struct {
 	Search            string    `json:"search"`
 	UncategorizedOnly bool      `json:"uncategorizedOnly"`
 	IncludeTransfers  bool      `json:"includeTransfers"`
+	TxPage            FlexInt64 `json:"txPage"`
+	TxPageSize        FlexInt64 `json:"txPageSize"`
 
 	// Category creation & editing signals
 	NewCatName      string    `json:"newCatName"`
@@ -97,6 +99,8 @@ func DefaultSignals() Signals {
 	return Signals{
 		Tab:              "dashboard",
 		IncludeTransfers: true,
+		TxPage:           1,
+		TxPageSize:       50,
 		NewCatColor:      "#0a6ed1",
 		RulePriority:     100,
 	}
@@ -107,6 +111,14 @@ func (s *Signals) normalize() {
 	case "dashboard", "transactions", "categories", "rules", "import":
 	default:
 		s.Tab = "dashboard"
+	}
+	if s.TxPage < 1 {
+		s.TxPage = 1
+	}
+	switch s.TxPageSize {
+	case 25, 50, 100, 250:
+	default:
+		s.TxPageSize = 50
 	}
 	if strings.TrimSpace(s.NewCatColor) == "" {
 		s.NewCatColor = "#0a6ed1"
@@ -133,6 +145,12 @@ type PageData struct {
 	Categories        []store.Category
 	Rules             []store.Rule
 	Transactions      []store.Transaction
+	TxTotalCount      int
+	TxPage            int
+	TxPageSize        int
+	TxTotalPages      int
+	TxStartRow        int
+	TxEndRow          int
 	Report            report.Summary
 	SplitTransaction  *store.Transaction
 	SplitRemainingGBP string

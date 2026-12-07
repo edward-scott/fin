@@ -25,8 +25,8 @@ Floating-point numbers (`float64`) cannot represent base-10 decimals like `£0.1
 
 Therefore, **Fin stores and computes every monetary amount as signed 64-bit integer pence (`int64`)**:
 
-- **Positive (`> 0`)**: an expense or outflow (a Lloyds *Debit Amount*, or a positive American Express purchase).
-- **Negative (`< 0`)**: an inflow, refund, or credit (a Lloyds *Credit Amount*, or a negative American Express refund/payment).
+- **Positive (`> 0`)**: an expense or outflow (a Lloyds *Debit Amount*, a negative Barclays *Amount* / *Money out*, or a positive American Express purchase).
+- **Negative (`< 0`)**: an inflow, refund, or credit (a Lloyds *Credit Amount*, a positive Barclays *Amount* / *Money in*, or a negative American Express refund/payment).
 
 This convention has a natural algebraic consequence: if you spend `£50.00` (`+5000`) on clothes and return an item for `£15.00` (`-1500`) in the same category, the category's net cost is simply `SUM(amount_pence) = 3500` (`£35.00`). Floating-point conversion occurs *only* at the outermost boundary when serializing numbers for Google Charts.
 
@@ -84,13 +84,13 @@ fin/
 ├── cmd/fin/main.go                        # CLI entry point
 ├── internal/
 │   ├── store/                             # Domain types, Store interface, SQLite impl
-│   ├── importer/                          # Lloyds & Amex CSV parsers + deduplication
+│   ├── importer/                          # Lloyds, Barclays & Amex CSV parsers + dedup
 │   ├── rules/                             # Keyword & regex auto-categorization engine
 │   ├── report/                            # Tree roll-up, itemized tables, chart JSON
 │   ├── static/                            # //go:embed dist/ assets
 │   └── web/                               # Brotli middleware, Datastar SSE, HTML templates
 ├── web/                                   # package.json, esbuild script, UI5/Chart entrypoint
-└── testdata/                              # Sample Lloyds UK & Amex UK CSV files
+└── testdata/                              # Sample Lloyds, Barclays & Amex UK CSV files
 ```
 
 ---

@@ -494,6 +494,132 @@ body {
   flex-direction: column;
   gap: 0.9rem;
 }
+
+/* High-performance native SAP Horizon data table for large transaction & itemized lists */
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--fin-text);
+}
+
+.fin-table thead th {
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fin-muted);
+  background: #f5f6f7;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--fin-border);
+  white-space: nowrap;
+}
+
+.fin-table tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #eaecef;
+  vertical-align: middle;
+}
+
+.fin-table tbody tr:hover {
+  background-color: #f7f9fb;
+}
+
+.fin-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
+.fin-badge-lloyds {
+  background: #e8f5e9;
+  color: #107e3e;
+  border: 1px solid #b7dfc0;
+}
+
+.fin-badge-barclays {
+  background: #e5f3ff;
+  color: #0057a3;
+  border: 1px solid #b3d7f7;
+}
+
+.fin-badge-amex {
+  background: #eaf4f8;
+  color: #0c5e7d;
+  border: 1px solid #b8dce9;
+}
+
+.fin-badge-transfer {
+  background: #fff3e0;
+  color: #a95200;
+  border: 1px solid #f5cba0;
+  margin-left: 0.35rem;
+}
+
+.fin-badge-split {
+  background: #f1eafb;
+  color: #5d36a3;
+  border: 1px solid #d5c2f2;
+}
+
+.fin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2rem;
+  padding: 0 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--fin-accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-btn:hover:not(:disabled) {
+  background: rgba(10, 110, 209, 0.08);
+  border-color: rgba(10, 110, 209, 0.25);
+}
+
+.fin-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fin-btn-attention {
+  background: #fff3e0;
+  color: #a95200;
+  border-color: #f0b27a;
+}
+
+.fin-btn-attention:hover:not(:disabled) {
+  background: #ffe8c2;
+  border-color: #e69d5a;
+}
+
+.fin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.25rem;
+  font-size: 0.84rem;
+  color: var(--fin-muted);
+}
+
+.fin-pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 ```
 
 ---
@@ -557,7 +683,7 @@ Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. B
   <ui5-shellbar
     id="fin-shellbar"
     primary-title="Fin"
-    secondary-title="Personal Finance · Lloyds &amp; Amex · Datastar + Brotli">
+    secondary-title="Personal Finance · Lloyds, Barclays &amp; Amex · Datastar + Brotli">
   </ui5-shellbar>
 
   <nav class="fin-nav">
@@ -575,7 +701,7 @@ Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. B
       icon="list"
       design="{{if eq .Signals.Tab "transactions"}}Emphasized{{else}}Transparent{{end}}"
       data-on:click="$tab = 'transactions'; @get('/app')">
-      Transactions ({{len .Transactions}})
+      Transactions ({{.TxTotalCount}})
     </ui5-button>
     <ui5-button
       id="nav-categories"
@@ -657,21 +783,21 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-from">From Date</ui5-label>
     <input id="filter-from" type="date" class="fin-date-input"
       data-bind="dateFrom"
-      data-on:change="@get('/app')" />
+      data-on:change="$txPage = 1; @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-to">To Date</ui5-label>
     <input id="filter-to" type="date" class="fin-date-input"
       data-bind="dateTo"
-      data-on:change="@get('/app')" />
+      data-on:change="$txPage = 1; @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-account">Account</ui5-label>
     <select id="filter-account" class="fin-native-select"
       data-bind="accountId"
-      data-on:change="@get('/app')">
+      data-on:change="$txPage = 1; @get('/app')">
       <option value="0" {{if eqInt64 0 .Signals.AccountID}}selected{{end}}>All Accounts</option>
       {{range .Accounts}}
       <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.AccountID}}selected{{end}}>{{.Name}}</option>
@@ -683,7 +809,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
     <select id="filter-category" class="fin-native-select"
       data-bind="categoryId"
-      data-on:change="@get('/app')">
+      data-on:change="$txPage = 1; @get('/app')">
       <option value="0" {{if eqInt64 0 .Signals.CategoryID}}selected{{end}}>All Categories (Top-Level)</option>
       {{range .Report.CategoryOptions}}
       <option value="{{.ID}}" {{if eqInt64 .ID $.Signals.CategoryID}}selected{{end}}>{{.FullPath}}</option>
@@ -697,24 +823,24 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <input id="filter-search" type="search" class="fin-native-input"
       placeholder="e.g. Tesco, Octopus..."
       data-bind="search"
-      data-on:input__debounce.250ms="@get('/app')" />
+      data-on:input__debounce.250ms="$txPage = 1; @get('/app')" />
   </div>
   <ui5-checkbox
     id="filter-uncategorized"
     text="Uncategorized only"
     {{if .Signals.UncategorizedOnly}}checked{{end}}
-    data-on:change="$uncategorizedOnly = evt.target.checked; @get('/app')">
+    data-on:change="$uncategorizedOnly = evt.target.checked; $txPage = 1; @get('/app')">
   </ui5-checkbox>
   <ui5-checkbox
     id="filter-transfers"
     text="Show transfers"
     {{if .Signals.IncludeTransfers}}checked{{end}}
-    data-on:change="$includeTransfers = evt.target.checked; @get('/app')">
+    data-on:change="$includeTransfers = evt.target.checked; $txPage = 1; @get('/app')">
   </ui5-checkbox>
   {{end}}
 
   <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; @get('/app')">
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txPage = 1; @get('/app')">
     Reset Filters
   </ui5-button>
 </section>
@@ -726,9 +852,9 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
 ```html "template dashboard view"
 {{if and (eq (len .Accounts) 0) (eq .Report.TotalSpendPence 0) (eq .Report.TotalCreditsPence 0)}}
 <ui5-card>
-  <ui5-card-header slot="header" title-text="Welcome to Fin" subtitle-text="Import your Lloyds Bank or American Express UK CSV statements to get started"></ui5-card-header>
+  <ui5-card-header slot="header" title-text="Welcome to Fin" subtitle-text="Import your Lloyds Bank, Barclays Bank, or American Express UK CSV statements to get started"></ui5-card-header>
   <div class="fin-card-body">
-    <p>No transactions have been imported yet. Upload a CSV export or load our realistic UK sample dataset (Lloyds Current Account + American Express UK) to explore tree roll-ups, splits, rules, and Google Charts.</p>
+    <p>No transactions have been imported yet. Upload a CSV export or load our realistic UK sample dataset (Lloyds Current Account + Barclays Current Account + American Express UK) to explore tree roll-ups, splits, rules, and Google Charts.</p>
     <div class="fin-actions-inline">
       <ui5-button design="Emphasized" icon="upload" data-on:click="$tab = 'import'; @get('/app')">
         Go to CSV Import
@@ -852,33 +978,37 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       {{if eq (len .Report.SelectedItems) 0}}
       <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
       {{else}}
-      <ui5-table id="tbl-dashboard-items-{{.RenderSeq}}" overflow-mode="Scroll">
-        <ui5-table-header-row slot="headerRow">
-          <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
-        </ui5-table-header-row>
-        {{range .Report.SelectedItems}}
-        <ui5-table-row>
-          <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
-          <ui5-table-cell>
-            <div>
-              <strong>{{.Description}}</strong>
-              {{if .IsSplit}}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{{end}}
-              {{if .Memo}}<div class="fin-muted">{{.Memo}}</div>{{end}}
-              <div class="fin-muted">{{.AccountName}}</div>
-            </div>
-          </ui5-table-cell>
-          <ui5-table-cell>
-            <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>{{.CategoryPath}}
-          </ui5-table-cell>
-          <ui5-table-cell>
-            <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .AmountPence}}</span>
-          </ui5-table-cell>
-        </ui5-table-row>
-        {{end}}
-      </ui5-table>
+      <table id="tbl-dashboard-items" class="fin-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Item / Merchant</th>
+            <th>Category</th>
+            <th class="fin-num">Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Report.SelectedItems}}
+          <tr>
+            <td><span class="fin-num">{{.TxDate}}</span></td>
+            <td>
+              <div>
+                <strong>{{.Description}}</strong>
+                {{if .IsSplit}}<span class="fin-badge fin-badge-split">Split</span>{{end}}
+                {{if .Memo}}<div class="fin-muted">{{.Memo}}</div>{{end}}
+                <div class="fin-muted">{{.AccountName}}</div>
+              </div>
+            </td>
+            <td>
+              <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>{{.CategoryPath}}
+            </td>
+            <td class="fin-num">
+              <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">{{gbp .AmountPence}}</span>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
       {{end}}
     </div>
   </ui5-card>
@@ -957,75 +1087,124 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     {{if eq (len .Transactions) 0}}
     <div class="fin-empty">No transactions match the current filter.</div>
     {{else}}
-    <ui5-table id="tbl-transactions-{{.RenderSeq}}" overflow-mode="Scroll">
-      <ui5-table-header-row slot="headerRow">
-        <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Account</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Description</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Amount</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Category / Split</span></ui5-table-header-cell>
-        <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
-      </ui5-table-header-row>
-      {{range .Transactions}}
-      {{$tx := .}}
-      <ui5-table-row class="{{if .IsTransfer}}fin-transfer-row{{end}}">
-        <ui5-table-cell><span class="fin-num">{{.TxDate}}</span></ui5-table-cell>
-        <ui5-table-cell>
-          <div>
-            <ui5-tag design="Set2" color-scheme="{{if eq .Institution "lloyds"}}8{{else}}6{{end}}">
-              {{upper .Institution}}
-            </ui5-tag>
-            <div class="fin-muted">{{.AccountName}}</div>
-          </div>
-        </ui5-table-cell>
-        <ui5-table-cell>
-          <div>
-            <strong>{{.Description}}</strong>
-            {{if .IsTransfer}}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{{end}}
-            {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
-          </div>
-        </ui5-table-cell>
-        <ui5-table-cell>
-          <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
-            {{gbp .AmountPence}}
-          </span>
-        </ui5-table-cell>
-        <ui5-table-cell>
-          {{if .IsSplit}}
-          <div>
-            <ui5-tag design="Set2" color-scheme="5">Split ({{len .Allocations}})</ui5-tag>
-            {{range .Allocations}}
-            <div class="fin-muted">
-              <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
-              {{.CategoryName}}: {{gbp .AmountPence}}{{if .Memo}} ({{.Memo}}){{end}}
+    <div id="tx-pager-top" class="fin-pager">
+      <span>Showing <strong>{{.TxStartRow}}–{{.TxEndRow}}</strong> of <strong>{{.TxTotalCount}}</strong> transaction(s)</span>
+      <div class="fin-pager-controls">
+        <label for="tx-page-size">Per page</label>
+        <select id="tx-page-size" class="fin-native-select" style="height: 2rem;"
+          data-bind="txPageSize"
+          data-on:change="$txPage = 1; @get('/app')">
+          <option value="25" {{if eq .TxPageSize 25}}selected{{end}}>25</option>
+          <option value="50" {{if eq .TxPageSize 50}}selected{{end}}>50</option>
+          <option value="100" {{if eq .TxPageSize 100}}selected{{end}}>100</option>
+          <option value="250" {{if eq .TxPageSize 250}}selected{{end}}>250</option>
+        </select>
+        {{if gt .TxTotalPages 1}}
+        <button id="btn-tx-prev" type="button" class="fin-btn"
+          {{if le .TxPage 1}}disabled{{end}}
+          data-on:click="$txPage = {{sub .TxPage 1}}; @get('/app')">
+          ← Prev
+        </button>
+        <span>Page <strong>{{.TxPage}}</strong> / {{.TxTotalPages}}</span>
+        <button id="btn-tx-next" type="button" class="fin-btn"
+          {{if ge .TxPage .TxTotalPages}}disabled{{end}}
+          data-on:click="$txPage = {{add .TxPage 1}}; @get('/app')">
+          Next →
+        </button>
+        {{end}}
+      </div>
+    </div>
+
+    <table id="tbl-transactions" class="fin-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Account</th>
+          <th>Description</th>
+          <th class="fin-num">Amount</th>
+          <th>Category / Split</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Transactions}}
+        {{$tx := .}}
+        <tr id="tx-row-{{.ID}}" class="{{if .IsTransfer}}fin-transfer-row{{end}}">
+          <td><span class="fin-num">{{.TxDate}}</span></td>
+          <td>
+            <div>
+              <span class="fin-badge fin-badge-{{.Institution}}">{{upper .Institution}}</span>
+              <div class="fin-muted">{{.AccountName}}</div>
             </div>
+          </td>
+          <td>
+            <div>
+              <strong>{{.Description}}</strong>
+              {{if .IsTransfer}}<span class="fin-badge fin-badge-transfer">Transfer / Ignored</span>{{end}}
+              {{if .TxType}}<div class="fin-muted">{{.TxType}}{{if .Reference}} · Ref {{.Reference}}{{end}}</div>{{end}}
+            </div>
+          </td>
+          <td class="fin-num">
+            <span class="fin-num {{if lt .AmountPence 0}}fin-credit{{else}}fin-spend{{end}}">
+              {{gbp .AmountPence}}
+            </span>
+          </td>
+          <td>
+            {{if .IsSplit}}
+            <div>
+              <span class="fin-badge fin-badge-split">Split ({{len .Allocations}})</span>
+              {{range .Allocations}}
+              <div class="fin-muted">
+                <span class="fin-swatch" style="background: {{.CategoryColor}};"></span>
+                {{.CategoryName}}: {{gbp .AmountPence}}{{if .Memo}} ({{.Memo}}){{end}}
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <select class="fin-native-select"
+              data-on:change="@post('/transactions/{{$tx.ID}}/category?categoryId=' + evt.target.value)">
+              <option value="0" {{if eq $tx.SingleCategoryID 0}}selected{{end}}>-- Uncategorized --</option>
+              {{range $.Report.CategoryOptions}}
+              <option value="{{.ID}}" {{if eq .ID $tx.SingleCategoryID}}selected{{end}}>{{.FullPath}}</option>
+              {{end}}
+            </select>
             {{end}}
-          </div>
-          {{else}}
-          <select class="fin-native-select"
-            data-on:change="@post('/transactions/{{$tx.ID}}/category?categoryId=' + evt.target.value)">
-            <option value="0" {{if eq $tx.SingleCategoryID 0}}selected{{end}}>-- Uncategorized --</option>
-            {{range $.Report.CategoryOptions}}
-            <option value="{{.ID}}" {{if eq .ID $tx.SingleCategoryID}}selected{{end}}>{{.FullPath}}</option>
-            {{end}}
-          </select>
-          {{end}}
-        </ui5-table-cell>
-        <ui5-table-cell>
-          <div class="fin-actions-inline">
-            <ui5-button design="Transparent" icon="split"
-              data-on:click="@post('/transactions/{{.ID}}/split/open')">
-              Split
-            </ui5-button>
-            <ui5-button design="{{if .IsTransfer}}Attention{{else}}Transparent{{end}}"
-              data-on:click="@post('/transactions/{{.ID}}/transfer')">
-              {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
-            </ui5-button>
-          </div>
-        </ui5-table-cell>
-      </ui5-table-row>
-      {{end}}
-    </ui5-table>
+          </td>
+          <td>
+            <div class="fin-actions-inline">
+              <button type="button" class="fin-btn"
+                data-on:click="@post('/transactions/{{.ID}}/split/open')">
+                Split
+              </button>
+              <button type="button" class="fin-btn {{if .IsTransfer}}fin-btn-attention{{end}}"
+                data-on:click="@post('/transactions/{{.ID}}/transfer')">
+                {{if .IsTransfer}}Unmark Transfer{{else}}Transfer{{end}}
+              </button>
+            </div>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+
+    {{if gt .TxTotalPages 1}}
+    <div id="tx-pager-bottom" class="fin-pager">
+      <span>Showing <strong>{{.TxStartRow}}–{{.TxEndRow}}</strong> of <strong>{{.TxTotalCount}}</strong> transaction(s)</span>
+      <div class="fin-pager-controls">
+        <button type="button" class="fin-btn"
+          {{if le .TxPage 1}}disabled{{end}}
+          data-on:click="$txPage = {{sub .TxPage 1}}; @get('/app')">
+          ← Prev
+        </button>
+        <span>Page <strong>{{.TxPage}}</strong> / {{.TxTotalPages}}</span>
+        <button type="button" class="fin-btn"
+          {{if ge .TxPage .TxTotalPages}}disabled{{end}}
+          data-on:click="$txPage = {{add .TxPage 1}}; @get('/app')">
+          Next →
+        </button>
+      </div>
+    </div>
+    {{end}}
     {{end}}
   </div>
 </ui5-card>
@@ -1177,6 +1356,7 @@ Notice that inside the transaction loop we capture `{{$tx := .}}` before ranging
             data-bind="ruleInstitution">
             <option value="" {{if eq .Signals.RuleInstitution ""}}selected{{end}}>Any</option>
             <option value="lloyds" {{if eq .Signals.RuleInstitution "lloyds"}}selected{{end}}>Lloyds Bank</option>
+            <option value="barclays" {{if eq .Signals.RuleInstitution "barclays"}}selected{{end}}>Barclays Bank</option>
             <option value="amex" {{if eq .Signals.RuleInstitution "amex"}}selected{{end}}>American Express</option>
           </select>
         </div>
@@ -1261,20 +1441,20 @@ Notice that inside the transaction loop we capture `{{$tx := .}}` before ranging
 </div>
 ```
 
-### CSV Import View (Lloyds Bank & American Express UK)
+### CSV Import View (Lloyds Bank, Barclays Bank & American Express UK)
 
 ```html "template import view"
 <div class="fin-two-col">
   <ui5-card>
     <ui5-card-header slot="header"
       title-text="Import Bank or Card CSV Statement"
-      subtitle-text="Auto-detects Lloyds Bank UK (8-col) and American Express UK (basic &amp; extended)">
+      subtitle-text="Auto-detects Lloyds Bank UK (8-col), Barclays Bank UK (standard &amp; split), and American Express UK (basic &amp; extended)">
     </ui5-card-header>
     <div class="fin-card-body">
       <form class="fin-upload-box"
         enctype="multipart/form-data"
         data-on:submit__prevent="@post('/import', {contentType: 'form'})">
-        <ui5-label for="csv-upload-input">Select a .csv file exported from Lloyds Internet Banking or Amex Statements &amp; Activity</ui5-label>
+        <ui5-label for="csv-upload-input">Select a .csv file exported from Lloyds Internet Banking, Barclays Online Banking, or Amex Statements &amp; Activity</ui5-label>
         <input id="csv-upload-input" name="csvfile" type="file" accept=".csv,text/csv" required />
         <div class="fin-actions-inline">
           <ui5-button submits="true" design="Emphasized" icon="upload">

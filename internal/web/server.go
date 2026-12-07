@@ -1,4 +1,4 @@
-//line docs/05-Web-Server-and-Datastar.md:261
+//line docs/05-Web-Server-and-Datastar.md:279
 package web
 
 import (
@@ -52,6 +52,9 @@ func NewServer(st store.Store, sampleDir string) (*Server, error) {
 		"add": func(a, b int) int {
 			return a + b
 		},
+		"sub": func(a, b int) int {
+			return a - b
+		},
 		"derefInt64": func(p *int64) int64 {
 			if p == nil {
 				return 0
@@ -86,7 +89,7 @@ func NewServer(st store.Store, sampleDir string) (*Server, error) {
 
 // Handler returns the root http.Handler wrapped in Brotli compression middleware.
 func (s *Server) Handler() http.Handler {
-	return BrotliMiddleware(5)(s.mux)
+	return BrotliMiddleware(4)(s.mux)
 }
 
 func (s *Server) registerRoutes() {
@@ -125,7 +128,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /rules/apply", s.handleApplyRules)
 }
 
-//line docs/05-Web-Server-and-Datastar.md:396
+//line docs/05-Web-Server-and-Datastar.md:417
 func (s *Server) readSignals(r *http.Request) Signals {
 	sig := DefaultSignals()
 	_ = datastar.ReadSignals(r, &sig)
@@ -149,18 +152,37 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 		return PageData{}, err
 	}
 
-	// Report uses all transactions within the date/account window (including transfers, so
-	// the summary can report how many transfers were excluded).
-	reportTxs, err := s.store.ListTransactions(ctx, store.TransactionFilter{
-		DateFrom:         sig.DateFrom,
-		DateTo:           sig.DateTo,
-		AccountID:        int64(sig.AccountID),
-		IncludeTransfers: true,
-	})
-	if err != nil {
-		return PageData{}, err
+	var rep report.Summary
+	if sig.Tab == "dashboard" || sig.Tab == "categories" {
+		// Report uses all transactions within the date/account window (including transfers, so
+		// the summary can report how many transfers were excluded).
+		reportTxs, err := s.store.ListTransactions(ctx, store.TransactionFilter{
+			DateFrom:         sig.DateFrom,
+			DateTo:           sig.DateTo,
+			AccountID:        int64(sig.AccountID),
+			IncludeTransfers: true,
+		})
+		if err != nil {
+			return PageData{}, err
+		}
+		rep = report.Build(categories, reportTxs, int64(sig.CategoryID))
+	} else {
+		// On Transactions, Rules, and Import tabs we avoid loading all transactions and
+		// computing full charts/rollups; we only need category options and the uncategorized badge count.
+		_, _, _, opts := report.BuildTree(categories)
+		rep.CategoryOptions = opts
+		uncatCount, err := s.store.CountTransactions(ctx, store.TransactionFilter{
+			DateFrom:          sig.DateFrom,
+			DateTo:            sig.DateTo,
+			AccountID:         int64(sig.AccountID),
+			UncategorizedOnly: true,
+			IncludeTransfers:  false,
+		})
+		if err != nil {
+			return PageData{}, err
+		}
+		rep.UncategorizedCount = uncatCount
 	}
-	rep := report.Build(categories, reportTxs, int64(sig.CategoryID))
 
 	// Transactions ledger applies search, uncategorized, category subtree, and transfer filters.
 	txFilter := store.TransactionFilter{
@@ -174,9 +196,35 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 	if int64(sig.CategoryID) > 0 && !sig.UncategorizedOnly {
 		txFilter.CategoryIDs = report.SubtreeIDsForCategory(categories, int64(sig.CategoryID))
 	}
-	txs, err := s.store.ListTransactions(ctx, txFilter)
+
+	txTotalCount, err := s.store.CountTransactions(ctx, txFilter)
 	if err != nil {
 		return PageData{}, err
+	}
+
+	pageSize := int(sig.TxPageSize)
+	totalPages := 1
+	if txTotalCount > 0 {
+		totalPages = (txTotalCount + pageSize - 1) / pageSize
+	}
+	page := int(sig.TxPage)
+	if page > totalPages {
+		page = totalPages
+		sig.TxPage = FlexInt64(page)
+	}
+
+	var txs []store.Transaction
+	var startRow, endRow int
+	if sig.Tab == "transactions" && txTotalCount > 0 {
+		offset := (page - 1) * pageSize
+		txFilter.Limit = pageSize
+		txFilter.Offset = offset
+		txs, err = s.store.ListTransactions(ctx, txFilter)
+		if err != nil {
+			return PageData{}, err
+		}
+		startRow = offset + 1
+		endRow = offset + len(txs)
 	}
 
 	var splitTx *store.Transaction
@@ -208,6 +256,12 @@ func (s *Server) buildPageData(ctx context.Context, sig Signals, flash *FlashMes
 		Categories:        categories,
 		Rules:             ruleList,
 		Transactions:      txs,
+		TxTotalCount:      txTotalCount,
+		TxPage:            page,
+		TxPageSize:        pageSize,
+		TxTotalPages:      totalPages,
+		TxStartRow:        startRow,
+		TxEndRow:          endRow,
 		Report:            rep,
 		SplitTransaction:  splitTx,
 		SplitRemainingGBP: splitRemGBP,
@@ -256,7 +310,7 @@ func (s *Server) renderAppSSE(w http.ResponseWriter, r *http.Request, sig Signal
 	_ = sse.PatchElements(buf.String())
 	_ = sse.PatchSignals([]byte(data.SignalsJSON))
 }
-//line docs/05-Web-Server-and-Datastar.md:533
+//line docs/05-Web-Server-and-Datastar.md:605
 func (s *Server) handleImportCSV(w http.ResponseWriter, r *http.Request) {
 	sig := DefaultSignals()
 	sig.Tab = "import"
@@ -273,7 +327,7 @@ func (s *Server) handleImportCSV(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.renderAppSSE(w, r, sig, &FlashMessage{
 			Design: "Negative",
-			Text:   "Please select a Lloyds Bank or American Express CSV file to import.",
+			Text:   "Please select a Lloyds Bank, Barclays Bank, or American Express CSV file to import.",
 		}, nil)
 		return
 	}
@@ -306,7 +360,7 @@ func (s *Server) handleImportSample(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	files := []string{"lloyds_sample.csv", "amex_sample.csv"}
+	files := []string{"lloyds_sample.csv", "barclays_sample.csv", "amex_sample.csv"}
 	var totalImported, totalDupes, totalAuto, totalTransfers int
 	for _, name := range files {
 		fullPath := filepath.Join(s.sampleDir, name)
@@ -337,7 +391,7 @@ func (s *Server) handleImportSample(w http.ResponseWriter, r *http.Request) {
 
 	s.renderAppSSE(w, r, sig, &FlashMessage{
 		Design: "Positive",
-		Text: fmt.Sprintf("Loaded sample Lloyds + Amex UK statements: %d imported, %d duplicates skipped, %d auto-categorized, %d inter-account transfers flagged.",
+		Text: fmt.Sprintf("Loaded sample Lloyds + Barclays + Amex UK statements: %d imported, %d duplicates skipped, %d auto-categorized, %d inter-account transfers flagged.",
 			totalImported, totalDupes, totalAuto, totalTransfers),
 	}, nil)
 }
@@ -390,7 +444,7 @@ func (s *Server) seedSampleRulesIfEmpty(ctx context.Context) error {
 	addRule("SALARY", false, "lloyds", "Salary", false, 70)
 	return nil
 }
-//line docs/05-Web-Server-and-Datastar.md:671
+//line docs/05-Web-Server-and-Datastar.md:743
 func (s *Server) handleSetTransactionCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	txID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -532,7 +586,7 @@ func (s *Server) handleSplitClose(w http.ResponseWriter, r *http.Request) {
 	sig.SplitRows = nil
 	s.renderAppSSE(w, r, sig, nil, nil)
 }
-//line docs/05-Web-Server-and-Datastar.md:817
+//line docs/05-Web-Server-and-Datastar.md:889
 func (s *Server) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	sig := s.readSignals(r)
 	var parentPtr *int64

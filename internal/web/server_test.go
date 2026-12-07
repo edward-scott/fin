@@ -1,4 +1,4 @@
-//line docs/07-Application-Entry-and-Tests.md:358
+//line docs/07-Application-Entry-and-Tests.md:479
 package web_test
 
 import (
@@ -109,6 +109,28 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 		t.Fatalf("expected import confirmation in SSE morph, got:\n%s", impSSE[:min(500, len(impSSE))])
 	}
 
+	// 3b. Multipart Barclays CSV upload via POST /import
+	var barclaysBuf bytes.Buffer
+	mwB := multipart.NewWriter(&barclaysBuf)
+	fwB, _ := mwB.CreateFormFile("csvfile", "barclays.csv")
+	_, _ = fwB.Write([]byte("Number,Date,Account,Amount,Subcategory,Memo\n,07/01/2026,20-45-12 87654321,-48.90,PAYMENT,TESCO STORES 4102\n"))
+	mwB.Close()
+
+	reqBarclays, _ := http.NewRequest("POST", ts.URL+"/import", &barclaysBuf)
+	reqBarclays.Header.Set("Accept-Encoding", "br")
+	reqBarclays.Header.Set("Content-Type", mwB.FormDataContentType())
+	reqBarclays.Header.Set("Datastar-Request", "true")
+	respBarclays, err := client.Do(reqBarclays)
+	if err != nil {
+		t.Fatalf("POST /import (barclays): %v", err)
+	}
+	barclaysSSE := readBrotliBody(t, respBarclays)
+	respBarclays.Body.Close()
+
+	if !strings.Contains(barclaysSSE, "Imported 1 new transactions from barclays.csv (BARCLAYS)") {
+		t.Fatalf("expected Barclays import confirmation in SSE morph, got:\n%s", barclaysSSE[:min(600, len(barclaysSSE))])
+	}
+
 	// 4. Checkbox filter toggling via GET /app (uncategorizedOnly=true, includeTransfers=false)
 	q := url.Values{}
 	q.Set("datastar", `{"tab":"transactions","uncategorizedOnly":true,"includeTransfers":false}`)
@@ -124,6 +146,9 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 
 	if !strings.Contains(chkSSE, `id="filter-uncategorized"`) || !strings.Contains(chkSSE, `id="filter-transfers"`) {
 		t.Fatalf("expected filter checkboxes in transactions SSE morph")
+	}
+	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `id="tx-pager-top"`) {
+		t.Fatalf("expected native transactions table and pager in SSE morph")
 	}
 	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) {
 		t.Fatalf("expected checkbox signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])

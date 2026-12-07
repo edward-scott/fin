@@ -2,7 +2,7 @@
 
 # Chapter 3: CSV Import Engine
 
-Bank and credit card CSV files are notoriously inconsistent across institutions. In this chapter we build an auto-detecting CSV ingestion pipeline tailored to **Lloyds Bank UK** current accounts and **American Express UK** statements, complete with safe deduplication and automatic rule application on import.
+Bank and credit card CSV files are notoriously inconsistent across institutions. In this chapter we build an auto-detecting CSV ingestion pipeline tailored to **Lloyds Bank UK** current accounts, **Barclays Bank UK** current accounts, and **American Express UK** statements, complete with safe deduplication and automatic rule application on import.
 
 ---
 
@@ -16,11 +16,24 @@ Bank and credit card CSV files are notoriously inconsistent across institutions.
    - Dates use UK order `DD/MM/YYYY`.
    - `Sort Code` often begins with a literal apostrophe (`'30-94-51`) so Excel preserves leading zeros.
    - `Debit Amount` and `Credit Amount` occupy separate columns; one is populated and the other is blank.
-3. **American Express UK (Basic & Extended)**:
+3. **Barclays Bank UK Current Account (Standard 6-column & Split Layouts)**:
+   - Standard Barclays Online Banking export:
+     ```text
+     Number,Date,Account,Amount,Subcategory,Memo
+     ```
+   - Split debit/credit layout:
+     ```text
+     Date,Type,Description,Money out,Money in,Balance
+     ```
+     (also tolerating `Paid out` / `Paid in` headers and an optional `Account` column).
+   - **Sign convention**: Standard Barclays exports report money leaving the account as **negative** (`-45.50`) and money coming in as **positive** (`3100.00`). Because Fin's internal convention is *positive = spend, negative = refund/credit*, the Barclays parser negates the signed `Amount` column (`-amount`). Split `Money out` / `Money in` rows map outflows to positive pence and inflows to negative pence.
+   - **Fixed-width `Memo` padding**: Barclays frequently separates payee names and payment details inside `Memo` with tabs or wide runs of spaces (for example, `TESCO STORES 2419\t\tCARD PAYMENT`), which we collapse to single spaces for clean display and reliable rule matching.
+   - **Account formatting**: The `Account` column typically combines sort code and account number separated by a space (`20-45-12 87654321`), sometimes prefixed with an Excel apostrophe.
+4. **American Express UK (Basic & Extended)**:
    - Basic layout: `Date,Description,Amount` (or `Date,Description,Card Member,Account #,Amount`).
    - Extended layout adds columns such as `Extended Details`, `Appears On Your Statement As`, `Address`, `Town/City`, `Postcode`, `Country`, `Reference`, and `Category`.
    - **Sign convention**: Amex reports charges as **positive** numbers (`45.20`) and statement payments or refunds as **negative** numbers (`-500.00`). Because Fin's internal convention is also *positive = spend, negative = refund/credit*, Amex amounts map directly without sign inversion.
-4. **Overlapping Statements vs. Identical Same-Day Purchases**:
+5. **Overlapping Statements vs. Identical Same-Day Purchases**:
    - Users routinely download "last 30 days" CSVs that overlap with previous imports.
    - Yet two genuine purchases at the same coffee shop for `£3.80` on the same day have identical `(date, description, amount)`!
    - Our **occurrence-indexed hash** solves both: within an imported file, the first occurrence of a tuple hashes with `#0` and the second with `#1`. Both import cleanly on the first upload; re-uploading an overlapping statement generates the same `#0` and `#1` hashes and skips both as duplicates.
@@ -179,7 +192,141 @@ func parseLloyds(col map[string]int, records [][]string) ([]ParsedRow, []string,
 
 ---
 
-## 3.4 American Express UK Parser
+## 3.4 Barclays Bank UK Parser
+
+The Barclays parser supports both the classic 6-column Online Banking CSV (`Number,Date,Account,Amount,Subcategory,Memo`) and the split debit/credit layout (`Date,[Type,]Description,Money out,Money in[,Balance]`, also recognizing `Paid out` / `Paid in`). Signed `Amount` values are negated so outflows become positive spend pence and credits become negative income pence, while tabbed/space-padded `Memo` descriptions are collapsed to clean single-spaced text.
+
+```go internal/importer/barclays.go
+package importer
+
+import (
+	"fmt"
+	"strings"
+
+	"fin/internal/store"
+)
+
+func parseBarclays(col map[string]int, records [][]string) ([]ParsedRow, []string, error) {
+	var rows []ParsedRow
+	var warnings []string
+
+	_, hasSignedAmount := col["amount"]
+
+	for lineIdx, rec := range records {
+		if isBlankRecord(rec) {
+			continue
+		}
+		lineNum := lineIdx + 2 // 1-based including header
+
+		dateStr := cell(rec, col, "date")
+		isoDate, err := parseUKDate(dateStr)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("line %d: skipped (%v)", lineNum, err))
+			continue
+		}
+
+		rawDesc := cell(rec, col, "memo")
+		if rawDesc == "" {
+			rawDesc = cell(rec, col, "description")
+		}
+		desc := strings.Join(strings.Fields(rawDesc), " ")
+
+		var amountPence int64
+		if hasSignedAmount {
+			amtStr := cell(rec, col, "amount")
+			p, err := store.ParsePence(amtStr)
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("line %d: invalid amount %q (%v)", lineNum, amtStr, err))
+				continue
+			}
+			// Barclays reports outflows as negative and inflows as positive;
+			// invert to Fin's convention (positive = spend, negative = credit/income).
+			amountPence = -p
+		} else {
+			outStr := cell(rec, col, "money out")
+			if outStr == "" {
+				outStr = cell(rec, col, "paid out")
+			}
+			inStr := cell(rec, col, "money in")
+			if inStr == "" {
+				inStr = cell(rec, col, "paid in")
+			}
+
+			switch {
+			case outStr != "":
+				p, err := store.ParsePence(outStr)
+				if err != nil {
+					warnings = append(warnings, fmt.Sprintf("line %d: invalid money out %q (%v)", lineNum, outStr, err))
+					continue
+				}
+				amountPence = abs64(p)
+			case inStr != "":
+				p, err := store.ParsePence(inStr)
+				if err != nil {
+					warnings = append(warnings, fmt.Sprintf("line %d: invalid money in %q (%v)", lineNum, inStr, err))
+					continue
+				}
+				amountPence = -abs64(p)
+			default:
+				warnings = append(warnings, fmt.Sprintf("line %d: skipped row with neither money out nor money in amount", lineNum))
+				continue
+			}
+		}
+
+		txType := cell(rec, col, "subcategory")
+		if txType == "" {
+			txType = cell(rec, col, "type")
+		}
+		if txType == "" {
+			if amountPence < 0 {
+				txType = "CREDIT"
+			} else {
+				txType = "DEBIT"
+			}
+		}
+
+		var balPtr *int64
+		if balanceStr := cell(rec, col, "balance"); balanceStr != "" {
+			if b, err := store.ParsePence(balanceStr); err == nil {
+				balPtr = &b
+			}
+		}
+
+		ref := strings.TrimPrefix(cell(rec, col, "number"), "'")
+
+		rawAcct := strings.TrimSpace(strings.TrimPrefix(cell(rec, col, "account"), "'"))
+		acctRef := "barclays-default"
+		acctName := "Barclays Bank"
+		if rawAcct != "" {
+			parts := strings.Fields(rawAcct)
+			acctRef = strings.Join(parts, "-")
+			last := parts[len(parts)-1]
+			suffix := last
+			if len(suffix) > 4 {
+				suffix = suffix[len(suffix)-4:]
+			}
+			acctName = fmt.Sprintf("Barclays Bank (••••%s)", suffix)
+		}
+
+		rows = append(rows, ParsedRow{
+			Institution:  "barclays",
+			AccountName:  acctName,
+			AccountRef:   acctRef,
+			TxDate:       isoDate,
+			TxType:       txType,
+			Description:  desc,
+			AmountPence:  amountPence,
+			BalancePence: balPtr,
+			Reference:    ref,
+		})
+	}
+	return rows, warnings, nil
+}
+```
+
+---
+
+## 3.5 American Express UK Parser
 
 American Express UK exports vary between a compact 3-column CSV and an extended 11-column CSV containing `Reference`, `Card Member`, `Account #`, and `Extended Details`. Matching columns by normalized header name handles every variant cleanly.
 
@@ -257,9 +404,9 @@ func parseAmex(col map[string]int, records [][]string) ([]ParsedRow, []string, e
 
 ---
 
-## 3.5 Unified Importer & Format Auto-Detection
+## 3.6 Unified Importer & Format Auto-Detection
 
-`ImportCSV` strips any leading UTF-8 BOM, detects whether the file is from Lloyds Bank or American Express based on its header columns, deduplicates rows, persists them, and immediately runs the user's categorization & transfer rules on every newly inserted transaction.
+`ImportCSV` strips any leading UTF-8 BOM, detects whether the file is from Lloyds Bank, Barclays Bank, or American Express based on its header columns, deduplicates rows, persists them, and immediately runs the user's categorization & transfer rules on every newly inserted transaction.
 
 ```go internal/importer/importer.go
 package importer
@@ -282,9 +429,10 @@ import (
 type Format string
 
 const (
-	FormatUnknown Format = "unknown"
-	FormatLloyds  Format = "lloyds"
-	FormatAmex    Format = "amex"
+	FormatUnknown  Format = "unknown"
+	FormatLloyds   Format = "lloyds"
+	FormatBarclays Format = "barclays"
+	FormatAmex     Format = "amex"
 )
 
 // ImportSummary reports the outcome of importing a single CSV file.
@@ -300,7 +448,7 @@ type ImportSummary struct {
 	Warnings        []string
 }
 
-// DetectFormat inspects normalized CSV header names to identify Lloyds vs Amex exports.
+// DetectFormat inspects normalized CSV header names to identify Lloyds, Barclays, or Amex exports.
 func DetectFormat(headers []string) (Format, map[string]int) {
 	col := make(map[string]int, len(headers))
 	for i, h := range headers {
@@ -319,8 +467,23 @@ func DetectFormat(headers []string) (Format, map[string]int) {
 	}
 
 	_, hasDate := col["date"]
-	_, hasDesc := col["description"]
 	_, hasAmount := col["amount"]
+	_, hasMemo := col["memo"]
+	_, hasSubcategory := col["subcategory"]
+	_, hasAccount := col["account"]
+	if hasDate && hasAmount && hasMemo && (hasSubcategory || hasAccount) {
+		return FormatBarclays, col
+	}
+
+	_, hasMoneyOut := col["money out"]
+	_, hasMoneyIn := col["money in"]
+	_, hasPaidOut := col["paid out"]
+	_, hasPaidIn := col["paid in"]
+	if hasDate && (hasMoneyOut || hasMoneyIn || hasPaidOut || hasPaidIn) {
+		return FormatBarclays, col
+	}
+
+	_, hasDesc := col["description"]
 	if hasDate && hasDesc && hasAmount {
 		return FormatAmex, col
 	}
@@ -328,8 +491,8 @@ func DetectFormat(headers []string) (Format, map[string]int) {
 	return FormatUnknown, col
 }
 
-// ImportCSV parses a Lloyds Bank UK or American Express UK CSV stream, deduplicates entries,
-// inserts new rows into SQLite, and applies active categorization/transfer rules.
+// ImportCSV parses a Lloyds Bank UK, Barclays Bank UK, or American Express UK CSV stream,
+// deduplicates entries, inserts new rows into SQLite, and applies active categorization/transfer rules.
 func ImportCSV(ctx context.Context, st store.Store, filename string, r io.Reader) (ImportSummary, error) {
 	summary := ImportSummary{Filename: filename}
 
@@ -359,10 +522,12 @@ func ImportCSV(ctx context.Context, st store.Store, filename string, r io.Reader
 	switch format {
 	case FormatLloyds:
 		parsed, warnings, err = parseLloyds(col, allRecords[1:])
+	case FormatBarclays:
+		parsed, warnings, err = parseBarclays(col, allRecords[1:])
 	case FormatAmex:
 		parsed, warnings, err = parseAmex(col, allRecords[1:])
 	default:
-		return summary, fmt.Errorf("unrecognized CSV headers %v (expected Lloyds Bank UK or American Express UK format)", allRecords[0])
+		return summary, fmt.Errorf("unrecognized CSV headers %v (expected Lloyds Bank UK, Barclays Bank UK, or American Express UK format)", allRecords[0])
 	}
 	if err != nil {
 		return summary, err
@@ -482,11 +647,12 @@ func abs64(v int64) int64 {
 
 ---
 
-## 3.6 Realistic UK Sample Statements (`testdata/`)
+## 3.7 Realistic UK Sample Statements (`testdata/`)
 
-To make both automated tests and interactive exploration effortless, we tangle two realistic multi-month sample statements: one from Lloyds Bank UK and one from American Express UK. Notice the intentional real-world details:
+To make both automated tests and interactive exploration effortless, we tangle three realistic multi-month sample statements: Lloyds Bank UK, Barclays Bank UK, and American Express UK. Notice the intentional real-world details:
 
 - Lloyds sort codes prefixed with `'30-94-51`.
+- Barclays signed amounts (`-48.90` outflow, `+250.00` credit) and multi-space/tab padded `Memo` descriptions.
 - Two identical `£3.80` coffee purchases at *PRET A MANGER* on the same day (`14/02/2026`) in the Amex statement to test occurrence-indexed deduplication.
 - An Amex Direct Debit on Lloyds (`AMERICAN EXPRESS`, `£412.60`) and a corresponding `-412.60` `PAYMENT RECEIVED - THANK YOU` on Amex to demonstrate the **Transfer / Ignore** flag preventing double-counting.
 
@@ -524,6 +690,16 @@ Date,Description,Card Member,Account #,Amount,Reference
 09/03/2026,TESCO EXPRESS LONDON,ALEX TAYLOR,-51008,31.25,'AT26030901
 16/03/2026,WAGAMAMA SOHO,ALEX TAYLOR,-51008,46.40,'AT26031601
 19/03/2026,BOOTS PHARMACY REFUND,ALEX TAYLOR,-51008,-8.50,'AT26031901
+```
+
+```csv testdata/barclays_sample.csv
+Number,Date,Account,Amount,Subcategory,Memo
+,07/01/2026,20-45-12 87654321,-48.90,PAYMENT,TESCO STORES 4102      ON 06 JAN
+,15/01/2026,20-45-12 87654321,-54.00,DIRECTDEBIT,THAMES WATER           DDR
+,29/01/2026,20-45-12 87654321,250.00,CREDIT,FREELANCE CONSULTING   BGC
+,12/02/2026,20-45-12 87654321,-39.20,PAYMENT,SHELL GARAGE           ON 11 FEB
+,24/02/2026,20-45-12 87654321,-18.75,PAYMENT,BOOTS CHEMIST          ON 23 FEB
+,11/03/2026,20-45-12 87654321,-67.40,PAYMENT,SAINSBURYS LOCALS      ON 10 MAR
 ```
 
 ---

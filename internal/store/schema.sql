@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(tx_date);
+CREATE INDEX IF NOT EXISTS idx_transactions_date_id ON transactions(tx_date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id);
 
 CREATE TABLE IF NOT EXISTS transaction_allocations (

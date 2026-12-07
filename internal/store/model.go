@@ -11,7 +11,7 @@ import (
 type Account struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
-	Institution string `json:"institution"` // "lloyds" or "amex"
+	Institution string `json:"institution"` // "lloyds", "barclays", or "amex"
 	AccountRef  string `json:"account_ref"`
 	Currency    string `json:"currency"` // "GBP"
 	CreatedAt   string `json:"created_at"`
@@ -76,7 +76,7 @@ type Rule struct {
 	ID           int64  `json:"id"`
 	Pattern      string `json:"pattern"`
 	IsRegex      bool   `json:"is_regex"`
-	Institution  string `json:"institution"` // "", "lloyds", or "amex"
+	Institution  string `json:"institution"` // "", "lloyds", "barclays", or "amex"
 	CategoryID   *int64 `json:"category_id,omitempty"`
 	CategoryName string `json:"category_name,omitempty"`
 	MarkTransfer bool   `json:"mark_transfer"`
@@ -93,9 +93,11 @@ type TransactionFilter struct {
 	Search            string
 	UncategorizedOnly bool
 	IncludeTransfers  bool
+	Limit             int
+	Offset            int
 }
 
-//line docs/02-Domain-and-Database.md:191
+//line docs/02-Domain-and-Database.md:193
 // FormatGBP formats integer pence as a British Pound string with thousand separators.
 func FormatGBP(pence int64) string {
 	neg := pence < 0
