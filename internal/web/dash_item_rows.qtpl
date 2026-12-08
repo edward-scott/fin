@@ -1,21 +1,38 @@
 {% import "fin/internal/store" %}
 
-{% func DashItemRows(data PageData) %}{% for _, item := range data.DashItems %}
-<ui5-table-row>
-  <ui5-table-cell><span class="fin-num">{%s item.TxDate %}</span></ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <strong>{%s item.Description %}</strong>
-      {% if item.IsSplit %}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{% endif %}
-      {% if item.Memo != "" %}<div class="fin-muted">{%s item.Memo %}</div>{% endif %}
-      <div class="fin-muted">{%s item.AccountName %}</div>
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-swatch" style="background: {%s item.CategoryColor %};"></span>{%s item.CategoryPath %}
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-num {% if item.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">{%s store.FormatGBP(item.AmountPence) %}</span>
-  </ui5-table-cell>
-</ui5-table-row>
-{% endfor %}{% endfunc %}
+{% func DashItemsTable(data PageData) %}<ui5-table id="tbl-dashboard-items" overflow-mode="Scroll" class="fin-virtual-table-dash">
+  <ui5-table-virtualizer
+    id="dash-virtualizer"
+    slot="features"
+    row-count="{%d data.DashItemsTotal %}"
+    row-height="60"
+    extra-rows="3"
+    data-on:range-change="if (evt.detail.first < $dashRangeFirst || evt.detail.last > $dashRangeLast) { $dashRangeFirst = evt.detail.first; $dashRangeLast = evt.detail.last; @get('/dashboard/items/range?first=' + evt.detail.first + '&amp;last=' + evt.detail.last); }">
+  </ui5-table-virtualizer>
+  <ui5-table-header-row id="dash-items-header-row" slot="headerRow" sticky>
+    <ui5-table-header-cell width="110px"><span>Date</span></ui5-table-header-cell>
+    <ui5-table-header-cell min-width="200px"><span>Item / Merchant</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="180px"><span>Category</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="110px"><span>Cost</span></ui5-table-header-cell>
+  </ui5-table-header-row>
+  {% for i, item := range data.DashItems %}
+  <ui5-table-row id="dash-vslot-{%d i %}" position="{%d data.DashRangeFirst + i %}">
+    <ui5-table-cell><span class="fin-num">{%s item.TxDate %}</span></ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <strong>{%s item.Description %}</strong>
+        {% if item.IsSplit %}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{% endif %}
+        <div class="fin-muted fin-vcell-ellipsis">{% if item.Memo != "" %}{%s item.Memo %} · {% endif %}{%s item.AccountName %}</div>
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <span class="fin-swatch" style="background: {%s item.CategoryColor %};"></span>{%s item.CategoryPath %}
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <span class="fin-num {% if item.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">{%s store.FormatGBP(item.AmountPence) %}</span>
+    </ui5-table-cell>
+  </ui5-table-row>
+  {% endfor %}
+</ui5-table>{% endfunc %}

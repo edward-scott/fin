@@ -24,303 +24,378 @@ var (
 )
 
 //line internal/web/tx_rows.qtpl:6
-func StreamTxRows(qw422016 *qt422016.Writer, data PageData) {
+func StreamTxTable(qw422016 *qt422016.Writer, data PageData) {
 //line internal/web/tx_rows.qtpl:6
-	for _, tx := range data.Transactions {
-//line internal/web/tx_rows.qtpl:6
+	qw422016.N().S(`<ui5-table id="tbl-transactions" overflow-mode="Scroll" class="fin-virtual-table">
+  <ui5-table-virtualizer
+    id="tx-virtualizer"
+    slot="features"
+    row-count="`)
+//line internal/web/tx_rows.qtpl:10
+	qw422016.N().D(data.TxTotalCount)
+//line internal/web/tx_rows.qtpl:10
+	qw422016.N().S(`"
+    row-height="60"
+    extra-rows="3"
+    data-on:range-change="if (evt.detail.first < $txRangeFirst || evt.detail.last > $txRangeLast) { $txRangeFirst = evt.detail.first; $txRangeLast = evt.detail.last; @get('/transactions/range?first=' + evt.detail.first + '&amp;last=' + evt.detail.last); }">
+  </ui5-table-virtualizer>
+  <ui5-table-header-row id="tx-header-row" slot="headerRow" sticky>
+    <ui5-table-header-cell
+      id="col-tx-date"
+      width="125px"
+      interactive
+      sort-indicator="`)
+//line internal/web/tx_rows.qtpl:20
+	if data.Signals.TxSortBy == "date" {
+//line internal/web/tx_rows.qtpl:20
+		if data.Signals.TxSortDir == "asc" {
+//line internal/web/tx_rows.qtpl:20
+			qw422016.N().S(`Ascending`)
+//line internal/web/tx_rows.qtpl:20
+		} else {
+//line internal/web/tx_rows.qtpl:20
+			qw422016.N().S(`Descending`)
+//line internal/web/tx_rows.qtpl:20
+		}
+//line internal/web/tx_rows.qtpl:20
+	} else {
+//line internal/web/tx_rows.qtpl:20
+		qw422016.N().S(`None`)
+//line internal/web/tx_rows.qtpl:20
+	}
+//line internal/web/tx_rows.qtpl:20
+	qw422016.N().S(`"
+      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      <span>Date</span>
+    </ui5-table-header-cell>
+    <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
+    <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
+    <ui5-table-header-cell
+      id="col-tx-amount"
+      width="120px"
+      interactive
+      sort-indicator="`)
+//line internal/web/tx_rows.qtpl:30
+	if data.Signals.TxSortBy == "amount" {
+//line internal/web/tx_rows.qtpl:30
+		if data.Signals.TxSortDir == "asc" {
+//line internal/web/tx_rows.qtpl:30
+			qw422016.N().S(`Ascending`)
+//line internal/web/tx_rows.qtpl:30
+		} else {
+//line internal/web/tx_rows.qtpl:30
+			qw422016.N().S(`Descending`)
+//line internal/web/tx_rows.qtpl:30
+		}
+//line internal/web/tx_rows.qtpl:30
+	} else {
+//line internal/web/tx_rows.qtpl:30
+		qw422016.N().S(`None`)
+//line internal/web/tx_rows.qtpl:30
+	}
+//line internal/web/tx_rows.qtpl:30
+	qw422016.N().S(`"
+      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      <span>Amount</span>
+    </ui5-table-header-cell>
+    <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
+  </ui5-table-header-row>
+  `)
+//line internal/web/tx_rows.qtpl:37
+	for i, tx := range data.Transactions {
+//line internal/web/tx_rows.qtpl:37
 		qw422016.N().S(`
-<ui5-table-row id="tx-row-`)
-//line internal/web/tx_rows.qtpl:7
+  <ui5-table-row id="tx-vslot-`)
+//line internal/web/tx_rows.qtpl:38
+		qw422016.N().D(i)
+//line internal/web/tx_rows.qtpl:38
+		qw422016.N().S(`" position="`)
+//line internal/web/tx_rows.qtpl:38
+		qw422016.N().D(data.TxRangeFirst + i)
+//line internal/web/tx_rows.qtpl:38
+		qw422016.N().S(`" data-tx-id="`)
+//line internal/web/tx_rows.qtpl:38
 		qw422016.N().DL(tx.ID)
-//line internal/web/tx_rows.qtpl:7
+//line internal/web/tx_rows.qtpl:38
 		qw422016.N().S(`" class="`)
-//line internal/web/tx_rows.qtpl:7
+//line internal/web/tx_rows.qtpl:38
 		if tx.IsTransfer {
-//line internal/web/tx_rows.qtpl:7
+//line internal/web/tx_rows.qtpl:38
 			qw422016.N().S(`fin-transfer-row`)
-//line internal/web/tx_rows.qtpl:7
+//line internal/web/tx_rows.qtpl:38
 		}
-//line internal/web/tx_rows.qtpl:7
+//line internal/web/tx_rows.qtpl:38
 		qw422016.N().S(`">
-  <ui5-table-cell><span class="fin-num">`)
-//line internal/web/tx_rows.qtpl:8
+    <ui5-table-cell><span class="fin-num">`)
+//line internal/web/tx_rows.qtpl:39
 		qw422016.E().S(tx.TxDate)
-//line internal/web/tx_rows.qtpl:8
+//line internal/web/tx_rows.qtpl:39
 		qw422016.N().S(`</span></ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <ui5-tag design="Set2" color-scheme="`)
-//line internal/web/tx_rows.qtpl:11
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <ui5-tag design="Set2" color-scheme="`)
+//line internal/web/tx_rows.qtpl:42
 		if tx.Institution == "lloyds" {
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 			qw422016.N().S(`8`)
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 		} else if tx.Institution == "barclays" {
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 			qw422016.N().S(`5`)
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 		} else {
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 			qw422016.N().S(`6`)
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 		}
-//line internal/web/tx_rows.qtpl:11
+//line internal/web/tx_rows.qtpl:42
 		qw422016.N().S(`">
-        `)
-//line internal/web/tx_rows.qtpl:12
+          `)
+//line internal/web/tx_rows.qtpl:43
 		qw422016.E().S(strings.ToUpper(tx.Institution))
-//line internal/web/tx_rows.qtpl:12
+//line internal/web/tx_rows.qtpl:43
 		qw422016.N().S(`
-      </ui5-tag>
-      <div class="fin-muted">`)
-//line internal/web/tx_rows.qtpl:14
+        </ui5-tag>
+        <div class="fin-muted fin-vcell-ellipsis">`)
+//line internal/web/tx_rows.qtpl:45
 		qw422016.E().S(tx.AccountName)
-//line internal/web/tx_rows.qtpl:14
+//line internal/web/tx_rows.qtpl:45
 		qw422016.N().S(`</div>
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <strong>`)
-//line internal/web/tx_rows.qtpl:19
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <strong>`)
+//line internal/web/tx_rows.qtpl:50
 		qw422016.E().S(tx.Description)
-//line internal/web/tx_rows.qtpl:19
+//line internal/web/tx_rows.qtpl:50
 		qw422016.N().S(`</strong>
-      `)
-//line internal/web/tx_rows.qtpl:20
-		if tx.IsTransfer {
-//line internal/web/tx_rows.qtpl:20
-			qw422016.N().S(`<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>`)
-//line internal/web/tx_rows.qtpl:20
-		}
-//line internal/web/tx_rows.qtpl:20
-		qw422016.N().S(`
-      `)
-//line internal/web/tx_rows.qtpl:21
-		if tx.TxType != "" {
-//line internal/web/tx_rows.qtpl:21
-			qw422016.N().S(`<div class="fin-muted">`)
-//line internal/web/tx_rows.qtpl:21
-			qw422016.E().S(tx.TxType)
-//line internal/web/tx_rows.qtpl:21
-			if tx.Reference != "" {
-//line internal/web/tx_rows.qtpl:21
-				qw422016.N().S(` · Ref `)
-//line internal/web/tx_rows.qtpl:21
-				qw422016.E().S(tx.Reference)
-//line internal/web/tx_rows.qtpl:21
-			}
-//line internal/web/tx_rows.qtpl:21
-			qw422016.N().S(`</div>`)
-//line internal/web/tx_rows.qtpl:21
-		}
-//line internal/web/tx_rows.qtpl:21
-		qw422016.N().S(`
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-num `)
-//line internal/web/tx_rows.qtpl:25
-		if tx.AmountPence < 0 {
-//line internal/web/tx_rows.qtpl:25
-			qw422016.N().S(`fin-credit`)
-//line internal/web/tx_rows.qtpl:25
-		} else {
-//line internal/web/tx_rows.qtpl:25
-			qw422016.N().S(`fin-spend`)
-//line internal/web/tx_rows.qtpl:25
-		}
-//line internal/web/tx_rows.qtpl:25
-		qw422016.N().S(`">
-      `)
-//line internal/web/tx_rows.qtpl:26
-		qw422016.E().S(store.FormatGBP(tx.AmountPence))
-//line internal/web/tx_rows.qtpl:26
-		qw422016.N().S(`
-    </span>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    `)
-//line internal/web/tx_rows.qtpl:30
-		if tx.IsSplit() {
-//line internal/web/tx_rows.qtpl:30
-			qw422016.N().S(`
-    <div>
-      <ui5-tag design="Set2" color-scheme="5">Split (`)
-//line internal/web/tx_rows.qtpl:32
-			qw422016.N().D(len(tx.Allocations))
-//line internal/web/tx_rows.qtpl:32
-			qw422016.N().S(`)</ui5-tag>
-      `)
-//line internal/web/tx_rows.qtpl:33
-			for _, a := range tx.Allocations {
-//line internal/web/tx_rows.qtpl:33
-				qw422016.N().S(`
-      <div class="fin-muted">
-        <span class="fin-swatch" style="background: `)
-//line internal/web/tx_rows.qtpl:35
-				qw422016.E().S(a.CategoryColor)
-//line internal/web/tx_rows.qtpl:35
-				qw422016.N().S(`;"></span>
         `)
-//line internal/web/tx_rows.qtpl:36
-				qw422016.E().S(a.CategoryName)
-//line internal/web/tx_rows.qtpl:36
-				qw422016.N().S(`: `)
-//line internal/web/tx_rows.qtpl:36
-				qw422016.E().S(store.FormatGBP(a.AmountPence))
-//line internal/web/tx_rows.qtpl:36
-				if a.Memo != "" {
-//line internal/web/tx_rows.qtpl:36
-					qw422016.N().S(` (`)
-//line internal/web/tx_rows.qtpl:36
-					qw422016.E().S(a.Memo)
-//line internal/web/tx_rows.qtpl:36
-					qw422016.N().S(`)`)
-//line internal/web/tx_rows.qtpl:36
+//line internal/web/tx_rows.qtpl:51
+		if tx.IsTransfer {
+//line internal/web/tx_rows.qtpl:51
+			qw422016.N().S(`<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>`)
+//line internal/web/tx_rows.qtpl:51
+		}
+//line internal/web/tx_rows.qtpl:51
+		qw422016.N().S(`
+        `)
+//line internal/web/tx_rows.qtpl:52
+		if tx.TxType != "" {
+//line internal/web/tx_rows.qtpl:52
+			qw422016.N().S(`<div class="fin-muted fin-vcell-ellipsis">`)
+//line internal/web/tx_rows.qtpl:52
+			qw422016.E().S(tx.TxType)
+//line internal/web/tx_rows.qtpl:52
+			if tx.Reference != "" {
+//line internal/web/tx_rows.qtpl:52
+				qw422016.N().S(` · Ref `)
+//line internal/web/tx_rows.qtpl:52
+				qw422016.E().S(tx.Reference)
+//line internal/web/tx_rows.qtpl:52
+			}
+//line internal/web/tx_rows.qtpl:52
+			qw422016.N().S(`</div>`)
+//line internal/web/tx_rows.qtpl:52
+		}
+//line internal/web/tx_rows.qtpl:52
+		qw422016.N().S(`
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <span class="fin-num `)
+//line internal/web/tx_rows.qtpl:56
+		if tx.AmountPence < 0 {
+//line internal/web/tx_rows.qtpl:56
+			qw422016.N().S(`fin-credit`)
+//line internal/web/tx_rows.qtpl:56
+		} else {
+//line internal/web/tx_rows.qtpl:56
+			qw422016.N().S(`fin-spend`)
+//line internal/web/tx_rows.qtpl:56
+		}
+//line internal/web/tx_rows.qtpl:56
+		qw422016.N().S(`">
+        `)
+//line internal/web/tx_rows.qtpl:57
+		qw422016.E().S(store.FormatGBP(tx.AmountPence))
+//line internal/web/tx_rows.qtpl:57
+		qw422016.N().S(`
+      </span>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      `)
+//line internal/web/tx_rows.qtpl:61
+		if tx.IsSplit() {
+//line internal/web/tx_rows.qtpl:61
+			qw422016.N().S(`
+      <div class="fin-vcell-ellipsis">
+        <ui5-tag design="Set2" color-scheme="5">Split (`)
+//line internal/web/tx_rows.qtpl:63
+			qw422016.N().D(len(tx.Allocations))
+//line internal/web/tx_rows.qtpl:63
+			qw422016.N().S(`)</ui5-tag>
+        <span class="fin-muted">`)
+//line internal/web/tx_rows.qtpl:64
+			for j, a := range tx.Allocations {
+//line internal/web/tx_rows.qtpl:64
+				if j > 0 {
+//line internal/web/tx_rows.qtpl:64
+					qw422016.N().S(` · `)
+//line internal/web/tx_rows.qtpl:64
 				}
-//line internal/web/tx_rows.qtpl:36
-				qw422016.N().S(`
+//line internal/web/tx_rows.qtpl:64
+				qw422016.E().S(a.CategoryName)
+//line internal/web/tx_rows.qtpl:64
+				qw422016.N().S(`: `)
+//line internal/web/tx_rows.qtpl:64
+				qw422016.E().S(store.FormatGBP(a.AmountPence))
+//line internal/web/tx_rows.qtpl:64
+			}
+//line internal/web/tx_rows.qtpl:64
+			qw422016.N().S(`</span>
       </div>
       `)
-//line internal/web/tx_rows.qtpl:38
-			}
-//line internal/web/tx_rows.qtpl:38
-			qw422016.N().S(`
-    </div>
-    `)
-//line internal/web/tx_rows.qtpl:40
+//line internal/web/tx_rows.qtpl:66
 		} else {
-//line internal/web/tx_rows.qtpl:40
+//line internal/web/tx_rows.qtpl:66
 			qw422016.N().S(`
-    `)
-//line internal/web/tx_rows.qtpl:41
+      `)
+//line internal/web/tx_rows.qtpl:67
 			singleID := tx.SingleCategoryID()
 
-//line internal/web/tx_rows.qtpl:41
+//line internal/web/tx_rows.qtpl:67
 			qw422016.N().S(`
-    <select class="fin-native-select"
-      data-on:change="@post('/transactions/`)
-//line internal/web/tx_rows.qtpl:43
+      <select id="tx-cat-`)
+//line internal/web/tx_rows.qtpl:68
 			qw422016.N().DL(tx.ID)
-//line internal/web/tx_rows.qtpl:43
+//line internal/web/tx_rows.qtpl:68
+			qw422016.N().S(`" class="fin-native-select"
+        data-on:change="@post('/transactions/`)
+//line internal/web/tx_rows.qtpl:69
+			qw422016.N().DL(tx.ID)
+//line internal/web/tx_rows.qtpl:69
 			qw422016.N().S(`/category?categoryId=' + evt.target.value)">
-      <option value="0"`)
-//line internal/web/tx_rows.qtpl:44
+        <option value="0"`)
+//line internal/web/tx_rows.qtpl:70
 			if singleID == 0 {
-//line internal/web/tx_rows.qtpl:44
+//line internal/web/tx_rows.qtpl:70
 				qw422016.N().S(` selected`)
-//line internal/web/tx_rows.qtpl:44
+//line internal/web/tx_rows.qtpl:70
 			}
-//line internal/web/tx_rows.qtpl:44
+//line internal/web/tx_rows.qtpl:70
 			qw422016.N().S(`>-- Uncategorized --</option>
-      `)
-//line internal/web/tx_rows.qtpl:45
-			for _, opt := range data.Report.CategoryOptions {
-//line internal/web/tx_rows.qtpl:45
-				qw422016.N().S(`
-      <option value="`)
-//line internal/web/tx_rows.qtpl:46
-				qw422016.N().DL(opt.ID)
-//line internal/web/tx_rows.qtpl:46
-				qw422016.N().S(`"`)
-//line internal/web/tx_rows.qtpl:46
-				if opt.ID == singleID {
-//line internal/web/tx_rows.qtpl:46
-					qw422016.N().S(` selected`)
-//line internal/web/tx_rows.qtpl:46
-				}
-//line internal/web/tx_rows.qtpl:46
-				qw422016.N().S(`>`)
-//line internal/web/tx_rows.qtpl:46
-				qw422016.E().S(opt.FullPath)
-//line internal/web/tx_rows.qtpl:46
-				qw422016.N().S(`</option>
-      `)
-//line internal/web/tx_rows.qtpl:47
-			}
-//line internal/web/tx_rows.qtpl:47
-			qw422016.N().S(`
-    </select>
-    `)
-//line internal/web/tx_rows.qtpl:49
-		}
-//line internal/web/tx_rows.qtpl:49
-		qw422016.N().S(`
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <div class="fin-actions-inline">
-      <ui5-button design="Transparent" icon="split"
-        data-on:click="@post('/transactions/`)
-//line internal/web/tx_rows.qtpl:54
-		qw422016.N().DL(tx.ID)
-//line internal/web/tx_rows.qtpl:54
-		qw422016.N().S(`/split/open')">
-        Split
-      </ui5-button>
-      <ui5-button design="`)
-//line internal/web/tx_rows.qtpl:57
-		if tx.IsTransfer {
-//line internal/web/tx_rows.qtpl:57
-			qw422016.N().S(`Attention`)
-//line internal/web/tx_rows.qtpl:57
-		} else {
-//line internal/web/tx_rows.qtpl:57
-			qw422016.N().S(`Transparent`)
-//line internal/web/tx_rows.qtpl:57
-		}
-//line internal/web/tx_rows.qtpl:57
-		qw422016.N().S(`"
-        data-on:click="@post('/transactions/`)
-//line internal/web/tx_rows.qtpl:58
-		qw422016.N().DL(tx.ID)
-//line internal/web/tx_rows.qtpl:58
-		qw422016.N().S(`/transfer')">
         `)
-//line internal/web/tx_rows.qtpl:59
-		if tx.IsTransfer {
-//line internal/web/tx_rows.qtpl:59
-			qw422016.N().S(`Unmark Transfer`)
-//line internal/web/tx_rows.qtpl:59
-		} else {
-//line internal/web/tx_rows.qtpl:59
-			qw422016.N().S(`Transfer`)
-//line internal/web/tx_rows.qtpl:59
+//line internal/web/tx_rows.qtpl:71
+			for _, opt := range data.Report.CategoryOptions {
+//line internal/web/tx_rows.qtpl:71
+				qw422016.N().S(`
+        <option value="`)
+//line internal/web/tx_rows.qtpl:72
+				qw422016.N().DL(opt.ID)
+//line internal/web/tx_rows.qtpl:72
+				qw422016.N().S(`"`)
+//line internal/web/tx_rows.qtpl:72
+				if opt.ID == singleID {
+//line internal/web/tx_rows.qtpl:72
+					qw422016.N().S(` selected`)
+//line internal/web/tx_rows.qtpl:72
+				}
+//line internal/web/tx_rows.qtpl:72
+				qw422016.N().S(`>`)
+//line internal/web/tx_rows.qtpl:72
+				qw422016.E().S(opt.FullPath)
+//line internal/web/tx_rows.qtpl:72
+				qw422016.N().S(`</option>
+        `)
+//line internal/web/tx_rows.qtpl:73
+			}
+//line internal/web/tx_rows.qtpl:73
+			qw422016.N().S(`
+      </select>
+      `)
+//line internal/web/tx_rows.qtpl:75
 		}
-//line internal/web/tx_rows.qtpl:59
+//line internal/web/tx_rows.qtpl:75
 		qw422016.N().S(`
-      </ui5-button>
-    </div>
-  </ui5-table-cell>
-</ui5-table-row>
-`)
-//line internal/web/tx_rows.qtpl:64
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-actions-inline">
+        <ui5-button design="Transparent" icon="split"
+          data-on:click="@post('/transactions/`)
+//line internal/web/tx_rows.qtpl:80
+		qw422016.N().DL(tx.ID)
+//line internal/web/tx_rows.qtpl:80
+		qw422016.N().S(`/split/open')">
+          Split
+        </ui5-button>
+        <ui5-button design="`)
+//line internal/web/tx_rows.qtpl:83
+		if tx.IsTransfer {
+//line internal/web/tx_rows.qtpl:83
+			qw422016.N().S(`Attention`)
+//line internal/web/tx_rows.qtpl:83
+		} else {
+//line internal/web/tx_rows.qtpl:83
+			qw422016.N().S(`Transparent`)
+//line internal/web/tx_rows.qtpl:83
+		}
+//line internal/web/tx_rows.qtpl:83
+		qw422016.N().S(`"
+          data-on:click="@post('/transactions/`)
+//line internal/web/tx_rows.qtpl:84
+		qw422016.N().DL(tx.ID)
+//line internal/web/tx_rows.qtpl:84
+		qw422016.N().S(`/transfer')">
+          `)
+//line internal/web/tx_rows.qtpl:85
+		if tx.IsTransfer {
+//line internal/web/tx_rows.qtpl:85
+			qw422016.N().S(`Unmark Transfer`)
+//line internal/web/tx_rows.qtpl:85
+		} else {
+//line internal/web/tx_rows.qtpl:85
+			qw422016.N().S(`Transfer`)
+//line internal/web/tx_rows.qtpl:85
+		}
+//line internal/web/tx_rows.qtpl:85
+		qw422016.N().S(`
+        </ui5-button>
+      </div>
+    </ui5-table-cell>
+  </ui5-table-row>
+  `)
+//line internal/web/tx_rows.qtpl:90
 	}
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:90
+	qw422016.N().S(`
+</ui5-table>`)
+//line internal/web/tx_rows.qtpl:91
 }
 
-//line internal/web/tx_rows.qtpl:64
-func WriteTxRows(qq422016 qtio422016.Writer, data PageData) {
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
+func WriteTxTable(qq422016 qtio422016.Writer, data PageData) {
+//line internal/web/tx_rows.qtpl:91
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line internal/web/tx_rows.qtpl:64
-	StreamTxRows(qw422016, data)
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
+	StreamTxTable(qw422016, data)
+//line internal/web/tx_rows.qtpl:91
 	qt422016.ReleaseWriter(qw422016)
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
 }
 
-//line internal/web/tx_rows.qtpl:64
-func TxRows(data PageData) string {
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
+func TxTable(data PageData) string {
+//line internal/web/tx_rows.qtpl:91
 	qb422016 := qt422016.AcquireByteBuffer()
-//line internal/web/tx_rows.qtpl:64
-	WriteTxRows(qb422016, data)
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
+	WriteTxTable(qb422016, data)
+//line internal/web/tx_rows.qtpl:91
 	qs422016 := string(qb422016.B)
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
 	qt422016.ReleaseByteBuffer(qb422016)
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
 	return qs422016
-//line internal/web/tx_rows.qtpl:64
+//line internal/web/tx_rows.qtpl:91
 }

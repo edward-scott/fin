@@ -16,7 +16,7 @@
       accessible-role="Button"
       icon="bar-chart"
       design="{% if data.Signals.Tab == "dashboard" %}Emphasized{% else %}Transparent{% endif %}"
-      data-on:click="$tab = 'dashboard'; @get('/app')">
+      data-on:click="$tab = 'dashboard'; $dashRangeFirst = 0; $dashRangeLast = 24; @get('/app')">
       Dashboard &amp; Reports
     </ui5-button>
     <ui5-button
@@ -24,7 +24,7 @@
       accessible-role="Button"
       icon="list"
       design="{% if data.Signals.Tab == "transactions" %}Emphasized{% else %}Transparent{% endif %}"
-      data-on:click="$tab = 'transactions'; $txLimit = 50; @get('/app')">
+      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 24; @get('/app')">
       Transactions ({%d data.TxTotalCount %})
     </ui5-button>
     <ui5-button
@@ -75,21 +75,21 @@
         <ui5-label for="filter-from">From Date</ui5-label>
         <input id="filter-from" type="date" class="fin-date-input"
           data-bind="dateFrom"
-          data-on:change="$txLimit = 50; @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-to">To Date</ui5-label>
         <input id="filter-to" type="date" class="fin-date-input"
           data-bind="dateTo"
-          data-on:change="$txLimit = 50; @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-account">Account</ui5-label>
         <select id="filter-account" class="fin-native-select"
           data-bind="accountId"
-          data-on:change="$txLimit = 50; @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"{% if int64(data.Signals.AccountID) == 0 %} selected{% endif %}>All Accounts</option>
           {% for _, acct := range data.Accounts %}
           <option value="{%dl acct.ID %}"{% if acct.ID == int64(data.Signals.AccountID) %} selected{% endif %}>{%s acct.Name %}</option>
@@ -101,7 +101,7 @@
         <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
         <select id="filter-category" class="fin-native-select"
           data-bind="categoryId"
-          data-on:change="$txLimit = 50; @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"{% if int64(data.Signals.CategoryID) == 0 %} selected{% endif %}>All Categories (Top-Level)</option>
           {% for _, opt := range data.Report.CategoryOptions %}
           <option value="{%dl opt.ID %}"{% if opt.ID == int64(data.Signals.CategoryID) %} selected{% endif %}>{%s opt.FullPath %}</option>
@@ -115,24 +115,24 @@
         <input id="filter-search" type="search" class="fin-native-input"
           placeholder="e.g. Tesco, Octopus..."
           data-bind="search"
-          data-on:input__debounce.250ms="$txLimit = 50; @get('/app')" />
+          data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
       </div>
       <ui5-checkbox
         id="filter-uncategorized"
         text="Uncategorized only"
         {% if data.Signals.UncategorizedOnly %}checked{% endif %}
-        data-on:change="$uncategorizedOnly = evt.target.checked; $txLimit = 50; @get('/app')">
+        data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       <ui5-checkbox
         id="filter-transfers"
         text="Show transfers"
         {% if data.Signals.IncludeTransfers %}checked{% endif %}
-        data-on:change="$includeTransfers = evt.target.checked; $txLimit = 50; @get('/app')">
+        data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       {% endif %}
 
       <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txLimit = 50; @get('/app')">
+        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
         Reset Filters
       </ui5-button>
     </section>
@@ -224,7 +224,7 @@
             subtitle-text="Direct and rolled-up subtree costs">
             {% if data.Report.SelectedCategory != nil %}
             <ui5-button slot="action" design="Transparent"
-              data-on:click="$categoryId = 0; @get('/app')">
+              data-on:click="$categoryId = 0; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
               Show All
             </ui5-button>
             {% endif %}
@@ -244,7 +244,7 @@
                   <div class="fin-tree-cell" style="padding-left: {%d node.Depth * 22 %}px;">
                     <span class="fin-swatch" style="background: {%s node.Category.Color %};"></span>
                     <button type="button" class="fin-tree-link"
-                      data-on:click="$categoryId = {%dl node.Category.ID %}; @get('/app')">
+                      data-on:click="$categoryId = {%dl node.Category.ID %}; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
                       {%s node.Category.Name %}
                     </button>
                   </div>
@@ -268,21 +268,7 @@
             {% if data.DashItemsTotal == 0 %}
             <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
             {% else %}
-            <ui5-table id="tbl-dashboard-items" overflow-mode="Scroll">
-              <ui5-table-header-row slot="headerRow">
-                <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
-              </ui5-table-header-row>
-              {%= DashItemRows(data) %}
-            </ui5-table>
-            {% if data.DashItemsHasMore %}
-            <div id="dash-items-load-more" class="fin-load-more"
-              data-on-intersect__once="@get('/dashboard/items/more?offset={%d data.DashItemsNextOffset %}')">
-              Loading more items ({%d data.DashItemsNextOffset %} of {%d data.DashItemsTotal %})...
-            </div>
-            {% endif %}
+            {%= DashItemsTable(data) %}
             {% endif %}
           </div>
         </ui5-card>
@@ -356,40 +342,10 @@
           </ui5-button>
         </ui5-card-header>
         <div class="fin-card-body fin-table-wrap">
-          {% if len(data.Transactions) == 0 %}
+          {% if data.TxTotalCount == 0 %}
           <div class="fin-empty">No transactions match the current filter.</div>
           {% else %}
-          <ui5-table id="tbl-transactions" overflow-mode="Scroll">
-            <ui5-table-header-row slot="headerRow">
-              <ui5-table-header-cell
-                id="col-tx-date"
-                width="125px"
-                interactive
-                sort-indicator="{% if data.Signals.TxSortBy == "date" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-                data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txLimit = 50; @get('/app')">
-                <span>Date</span>
-              </ui5-table-header-cell>
-              <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
-              <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
-              <ui5-table-header-cell
-                id="col-tx-amount"
-                width="120px"
-                interactive
-                sort-indicator="{% if data.Signals.TxSortBy == "amount" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-                data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txLimit = 50; @get('/app')">
-                <span>Amount</span>
-              </ui5-table-header-cell>
-              <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
-              <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
-            </ui5-table-header-row>
-            {%= TxRows(data) %}
-          </ui5-table>
-          {% if data.TxHasMore %}
-          <div id="tx-load-more" class="fin-load-more"
-            data-on-intersect__once="@get('/transactions/more?offset={%d data.TxNextOffset %}')">
-            Loading more transactions ({%d data.TxNextOffset %} of {%d data.TxTotalCount %})...
-          </div>
-          {% endif %}
+          {%= TxTable(data) %}
           {% endif %}
         </div>
       </ui5-card>

@@ -212,6 +212,26 @@ ui5-table-cell .fin-native-select {
   overflow-x: auto;
 }
 
+.fin-virtual-table {
+  height: 580px;
+}
+
+.fin-virtual-table-dash {
+  height: 460px;
+}
+
+.fin-virtual-table ui5-table-cell,
+.fin-virtual-table-dash ui5-table-cell {
+  overflow: hidden;
+}
+
+.fin-vcell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
 .fin-split-card {
   margin-bottom: 1rem;
   border: 2px solid var(--fin-accent);

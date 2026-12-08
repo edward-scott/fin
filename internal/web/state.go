@@ -71,7 +71,10 @@ type Signals struct {
 	IncludeTransfers  bool      `json:"includeTransfers"`
 	TxSortBy          string    `json:"txSortBy"`
 	TxSortDir         string    `json:"txSortDir"`
-	TxLimit           FlexInt64 `json:"txLimit"`
+	TxRangeFirst      FlexInt64 `json:"txRangeFirst"`
+	TxRangeLast       FlexInt64 `json:"txRangeLast"`
+	DashRangeFirst    FlexInt64 `json:"dashRangeFirst"`
+	DashRangeLast     FlexInt64 `json:"dashRangeLast"`
 
 	// Category creation & editing signals
 	NewCatName      string    `json:"newCatName"`
@@ -95,7 +98,12 @@ type Signals struct {
 	SplitRows []SplitRowSignal `json:"splitRows"`
 }
 
-const txChunkSize = 50
+const (
+	txDefaultWindow   = 24
+	txBufferRows      = 4
+	txMaxWindow       = 100
+	dashDefaultWindow = 24
+)
 
 // DefaultSignals initializes sensible defaults for a fresh page load.
 func DefaultSignals() Signals {
@@ -104,10 +112,37 @@ func DefaultSignals() Signals {
 		IncludeTransfers: true,
 		TxSortBy:         "date",
 		TxSortDir:        "desc",
-		TxLimit:          txChunkSize,
+		TxRangeFirst:     0,
+		TxRangeLast:      txDefaultWindow,
+		DashRangeFirst:   0,
+		DashRangeLast:    dashDefaultWindow,
 		NewCatColor:      "#0a6ed1",
 		RulePriority:     100,
 	}
+}
+
+func clampRange(first, last, total, defaultWindow int) (int, int) {
+	if first < 0 {
+		first = 0
+	}
+	if last <= first {
+		last = first + defaultWindow
+	}
+	if last-first > txMaxWindow {
+		last = first + txMaxWindow
+	}
+	if total > 0 && first >= total {
+		w := last - first
+		first = total - w
+		if first < 0 {
+			first = 0
+		}
+		last = total
+	}
+	if first == 0 && last < defaultWindow {
+		last = defaultWindow
+	}
+	return first, last
 }
 
 func (s *Signals) normalize() {
@@ -126,12 +161,12 @@ func (s *Signals) normalize() {
 	default:
 		s.TxSortDir = "desc"
 	}
-	if s.TxLimit < txChunkSize {
-		s.TxLimit = txChunkSize
-	}
-	if s.TxLimit > 5000 {
-		s.TxLimit = 5000
-	}
+	txFirst, txLast := clampRange(int(s.TxRangeFirst), int(s.TxRangeLast), 0, txDefaultWindow)
+	s.TxRangeFirst = FlexInt64(txFirst)
+	s.TxRangeLast = FlexInt64(txLast)
+	dashFirst, dashLast := clampRange(int(s.DashRangeFirst), int(s.DashRangeLast), 0, dashDefaultWindow)
+	s.DashRangeFirst = FlexInt64(dashFirst)
+	s.DashRangeLast = FlexInt64(dashLast)
 	if strings.TrimSpace(s.NewCatColor) == "" {
 		s.NewCatColor = "#0a6ed1"
 	}
@@ -156,15 +191,13 @@ type PageData struct {
 	Accounts          []store.Account
 	Categories        []store.Category
 	Rules             []store.Rule
-	Transactions        []store.Transaction
-	TxTotalCount        int
-	TxHasMore           bool
-	TxNextOffset        int
-	DashItems           []report.ItemLine
-	DashItemsTotal      int
-	DashItemsHasMore    bool
-	DashItemsNextOffset int
-	Report              report.Summary
+	Transactions      []store.Transaction
+	TxTotalCount      int
+	TxRangeFirst      int
+	DashItems         []report.ItemLine
+	DashItemsTotal    int
+	DashRangeFirst    int
+	Report            report.Summary
 	SplitTransaction  *store.Transaction
 	SplitRemainingGBP string
 	SplitRemainingErr bool

@@ -21,112 +21,141 @@ var (
 )
 
 //line internal/web/dash_item_rows.qtpl:3
-func StreamDashItemRows(qw422016 *qt422016.Writer, data PageData) {
+func StreamDashItemsTable(qw422016 *qt422016.Writer, data PageData) {
 //line internal/web/dash_item_rows.qtpl:3
-	for _, item := range data.DashItems {
-//line internal/web/dash_item_rows.qtpl:3
+	qw422016.N().S(`<ui5-table id="tbl-dashboard-items" overflow-mode="Scroll" class="fin-virtual-table-dash">
+  <ui5-table-virtualizer
+    id="dash-virtualizer"
+    slot="features"
+    row-count="`)
+//line internal/web/dash_item_rows.qtpl:7
+	qw422016.N().D(data.DashItemsTotal)
+//line internal/web/dash_item_rows.qtpl:7
+	qw422016.N().S(`"
+    row-height="60"
+    extra-rows="3"
+    data-on:range-change="if (evt.detail.first < $dashRangeFirst || evt.detail.last > $dashRangeLast) { $dashRangeFirst = evt.detail.first; $dashRangeLast = evt.detail.last; @get('/dashboard/items/range?first=' + evt.detail.first + '&amp;last=' + evt.detail.last); }">
+  </ui5-table-virtualizer>
+  <ui5-table-header-row id="dash-items-header-row" slot="headerRow" sticky>
+    <ui5-table-header-cell width="110px"><span>Date</span></ui5-table-header-cell>
+    <ui5-table-header-cell min-width="200px"><span>Item / Merchant</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="180px"><span>Category</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="110px"><span>Cost</span></ui5-table-header-cell>
+  </ui5-table-header-row>
+  `)
+//line internal/web/dash_item_rows.qtpl:18
+	for i, item := range data.DashItems {
+//line internal/web/dash_item_rows.qtpl:18
 		qw422016.N().S(`
-<ui5-table-row>
-  <ui5-table-cell><span class="fin-num">`)
-//line internal/web/dash_item_rows.qtpl:5
+  <ui5-table-row id="dash-vslot-`)
+//line internal/web/dash_item_rows.qtpl:19
+		qw422016.N().D(i)
+//line internal/web/dash_item_rows.qtpl:19
+		qw422016.N().S(`" position="`)
+//line internal/web/dash_item_rows.qtpl:19
+		qw422016.N().D(data.DashRangeFirst + i)
+//line internal/web/dash_item_rows.qtpl:19
+		qw422016.N().S(`">
+    <ui5-table-cell><span class="fin-num">`)
+//line internal/web/dash_item_rows.qtpl:20
 		qw422016.E().S(item.TxDate)
-//line internal/web/dash_item_rows.qtpl:5
+//line internal/web/dash_item_rows.qtpl:20
 		qw422016.N().S(`</span></ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <strong>`)
-//line internal/web/dash_item_rows.qtpl:8
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <strong>`)
+//line internal/web/dash_item_rows.qtpl:23
 		qw422016.E().S(item.Description)
-//line internal/web/dash_item_rows.qtpl:8
+//line internal/web/dash_item_rows.qtpl:23
 		qw422016.N().S(`</strong>
-      `)
-//line internal/web/dash_item_rows.qtpl:9
+        `)
+//line internal/web/dash_item_rows.qtpl:24
 		if item.IsSplit {
-//line internal/web/dash_item_rows.qtpl:9
+//line internal/web/dash_item_rows.qtpl:24
 			qw422016.N().S(`<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>`)
-//line internal/web/dash_item_rows.qtpl:9
+//line internal/web/dash_item_rows.qtpl:24
 		}
-//line internal/web/dash_item_rows.qtpl:9
+//line internal/web/dash_item_rows.qtpl:24
 		qw422016.N().S(`
-      `)
-//line internal/web/dash_item_rows.qtpl:10
+        <div class="fin-muted fin-vcell-ellipsis">`)
+//line internal/web/dash_item_rows.qtpl:25
 		if item.Memo != "" {
-//line internal/web/dash_item_rows.qtpl:10
-			qw422016.N().S(`<div class="fin-muted">`)
-//line internal/web/dash_item_rows.qtpl:10
+//line internal/web/dash_item_rows.qtpl:25
 			qw422016.E().S(item.Memo)
-//line internal/web/dash_item_rows.qtpl:10
-			qw422016.N().S(`</div>`)
-//line internal/web/dash_item_rows.qtpl:10
+//line internal/web/dash_item_rows.qtpl:25
+			qw422016.N().S(` · `)
+//line internal/web/dash_item_rows.qtpl:25
 		}
-//line internal/web/dash_item_rows.qtpl:10
-		qw422016.N().S(`
-      <div class="fin-muted">`)
-//line internal/web/dash_item_rows.qtpl:11
+//line internal/web/dash_item_rows.qtpl:25
 		qw422016.E().S(item.AccountName)
-//line internal/web/dash_item_rows.qtpl:11
+//line internal/web/dash_item_rows.qtpl:25
 		qw422016.N().S(`</div>
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-swatch" style="background: `)
-//line internal/web/dash_item_rows.qtpl:15
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <span class="fin-swatch" style="background: `)
+//line internal/web/dash_item_rows.qtpl:30
 		qw422016.E().S(item.CategoryColor)
-//line internal/web/dash_item_rows.qtpl:15
+//line internal/web/dash_item_rows.qtpl:30
 		qw422016.N().S(`;"></span>`)
-//line internal/web/dash_item_rows.qtpl:15
+//line internal/web/dash_item_rows.qtpl:30
 		qw422016.E().S(item.CategoryPath)
-//line internal/web/dash_item_rows.qtpl:15
+//line internal/web/dash_item_rows.qtpl:30
 		qw422016.N().S(`
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-num `)
-//line internal/web/dash_item_rows.qtpl:18
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <span class="fin-num `)
+//line internal/web/dash_item_rows.qtpl:34
 		if item.AmountPence < 0 {
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 			qw422016.N().S(`fin-credit`)
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 		} else {
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 			qw422016.N().S(`fin-spend`)
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 		}
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 		qw422016.N().S(`">`)
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 		qw422016.E().S(store.FormatGBP(item.AmountPence))
-//line internal/web/dash_item_rows.qtpl:18
+//line internal/web/dash_item_rows.qtpl:34
 		qw422016.N().S(`</span>
-  </ui5-table-cell>
-</ui5-table-row>
-`)
-//line internal/web/dash_item_rows.qtpl:21
+    </ui5-table-cell>
+  </ui5-table-row>
+  `)
+//line internal/web/dash_item_rows.qtpl:37
 	}
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:37
+	qw422016.N().S(`
+</ui5-table>`)
+//line internal/web/dash_item_rows.qtpl:38
 }
 
-//line internal/web/dash_item_rows.qtpl:21
-func WriteDashItemRows(qq422016 qtio422016.Writer, data PageData) {
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
+func WriteDashItemsTable(qq422016 qtio422016.Writer, data PageData) {
+//line internal/web/dash_item_rows.qtpl:38
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line internal/web/dash_item_rows.qtpl:21
-	StreamDashItemRows(qw422016, data)
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
+	StreamDashItemsTable(qw422016, data)
+//line internal/web/dash_item_rows.qtpl:38
 	qt422016.ReleaseWriter(qw422016)
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
 }
 
-//line internal/web/dash_item_rows.qtpl:21
-func DashItemRows(data PageData) string {
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
+func DashItemsTable(data PageData) string {
+//line internal/web/dash_item_rows.qtpl:38
 	qb422016 := qt422016.AcquireByteBuffer()
-//line internal/web/dash_item_rows.qtpl:21
-	WriteDashItemRows(qb422016, data)
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
+	WriteDashItemsTable(qb422016, data)
+//line internal/web/dash_item_rows.qtpl:38
 	qs422016 := string(qb422016.B)
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
 	qt422016.ReleaseByteBuffer(qb422016)
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
 	return qs422016
-//line internal/web/dash_item_rows.qtpl:21
+//line internal/web/dash_item_rows.qtpl:38
 }

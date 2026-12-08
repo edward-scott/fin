@@ -147,13 +147,32 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 	if !strings.Contains(chkSSE, `id="filter-uncategorized"`) || !strings.Contains(chkSSE, `id="filter-transfers"`) {
 		t.Fatalf("expected filter checkboxes in transactions SSE morph")
 	}
-	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `<ui5-table-row`) {
-		t.Fatalf("expected ui5 transactions table in SSE morph")
+	if !strings.Contains(chkSSE, `id="tbl-transactions"`) || !strings.Contains(chkSSE, `<ui5-table-virtualizer`) || !strings.Contains(chkSSE, `<ui5-table-row`) {
+		t.Fatalf("expected virtualized ui5 transactions table in SSE morph")
 	}
 	if !strings.Contains(chkSSE, `"uncategorizedOnly":true,"includeTransfers":false`) || !strings.Contains(chkSSE, `"txSortBy":"amount","txSortDir":"asc"`) {
 		t.Fatalf("expected checkbox and sort signals echoed in SSE patch, got:\n%s", chkSSE[:min(600, len(chkSSE))])
 	}
 	if idxPret, idxTesco := strings.Index(chkSSE, "PRET A MANGER"), strings.Index(chkSSE, "TESCO STORES 4102"); idxPret < 0 || idxTesco < 0 || idxPret > idxTesco {
 		t.Fatalf("expected amount ASC ordering (PRET £3.80 before TESCO £48.90), got idxPret=%d idxTesco=%d", idxPret, idxTesco)
+	}
+
+	// 5. Virtualizer viewport range endpoint GET /transactions/range
+	qRange := url.Values{}
+	qRange.Set("first", "0")
+	qRange.Set("last", "2")
+	qRange.Set("datastar", `{"tab":"transactions","txSortBy":"amount","txSortDir":"asc"}`)
+	reqRange, _ := http.NewRequest("GET", ts.URL+"/transactions/range?"+qRange.Encode(), nil)
+	reqRange.Header.Set("Accept-Encoding", "br")
+	reqRange.Header.Set("Datastar-Request", "true")
+	respRange, err := client.Do(reqRange)
+	if err != nil {
+		t.Fatalf("GET /transactions/range: %v", err)
+	}
+	rangeSSE := readBrotliBody(t, respRange)
+	respRange.Body.Close()
+
+	if !strings.Contains(rangeSSE, `id="tbl-transactions"`) || !strings.Contains(rangeSSE, `position="0"`) {
+		t.Fatalf("expected virtualized table range patch, got:\n%s", rangeSSE[:min(600, len(rangeSSE))])
 	}
 }

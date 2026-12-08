@@ -186,6 +186,7 @@ import "@ui5/webcomponents/dist/Option.js";
 import "@ui5/webcomponents/dist/Panel.js";
 import "@ui5/webcomponents/dist/Select.js";
 import "@ui5/webcomponents/dist/Table.js";
+import "@ui5/webcomponents/dist/TableVirtualizer.js";
 import "@ui5/webcomponents/dist/TableHeaderRow.js";
 import "@ui5/webcomponents/dist/TableHeaderCell.js";
 import "@ui5/webcomponents/dist/TableRow.js";
@@ -447,6 +448,26 @@ ui5-table-cell .fin-native-select {
 
 .fin-table-wrap {
   overflow-x: auto;
+}
+
+.fin-virtual-table {
+  height: 580px;
+}
+
+.fin-virtual-table-dash {
+  height: 460px;
+}
+
+.fin-virtual-table ui5-table-cell,
+.fin-virtual-table-dash ui5-table-cell {
+  overflow: hidden;
+}
+
+.fin-vcell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .fin-split-card {
@@ -715,7 +736,7 @@ Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. B
       accessible-role="Button"
       icon="bar-chart"
       design="{% if data.Signals.Tab == "dashboard" %}Emphasized{% else %}Transparent{% endif %}"
-      data-on:click="$tab = 'dashboard'; @get('/app')">
+      data-on:click="$tab = 'dashboard'; $dashRangeFirst = 0; $dashRangeLast = 24; @get('/app')">
       Dashboard &amp; Reports
     </ui5-button>
     <ui5-button
@@ -723,7 +744,7 @@ Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. B
       accessible-role="Button"
       icon="list"
       design="{% if data.Signals.Tab == "transactions" %}Emphasized{% else %}Transparent{% endif %}"
-      data-on:click="$tab = 'transactions'; $txLimit = 50; @get('/app')">
+      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 24; @get('/app')">
       Transactions ({%d data.TxTotalCount %})
     </ui5-button>
     <ui5-button
@@ -806,21 +827,21 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-from">From Date</ui5-label>
     <input id="filter-from" type="date" class="fin-date-input"
       data-bind="dateFrom"
-      data-on:change="$txLimit = 50; @get('/app')" />
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-to">To Date</ui5-label>
     <input id="filter-to" type="date" class="fin-date-input"
       data-bind="dateTo"
-      data-on:change="$txLimit = 50; @get('/app')" />
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-account">Account</ui5-label>
     <select id="filter-account" class="fin-native-select"
       data-bind="accountId"
-      data-on:change="$txLimit = 50; @get('/app')">
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
       <option value="0"{% if int64(data.Signals.AccountID) == 0 %} selected{% endif %}>All Accounts</option>
       {% for _, acct := range data.Accounts %}
       <option value="{%dl acct.ID %}"{% if acct.ID == int64(data.Signals.AccountID) %} selected{% endif %}>{%s acct.Name %}</option>
@@ -832,7 +853,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
     <select id="filter-category" class="fin-native-select"
       data-bind="categoryId"
-      data-on:change="$txLimit = 50; @get('/app')">
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
       <option value="0"{% if int64(data.Signals.CategoryID) == 0 %} selected{% endif %}>All Categories (Top-Level)</option>
       {% for _, opt := range data.Report.CategoryOptions %}
       <option value="{%dl opt.ID %}"{% if opt.ID == int64(data.Signals.CategoryID) %} selected{% endif %}>{%s opt.FullPath %}</option>
@@ -846,24 +867,24 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <input id="filter-search" type="search" class="fin-native-input"
       placeholder="e.g. Tesco, Octopus..."
       data-bind="search"
-      data-on:input__debounce.250ms="$txLimit = 50; @get('/app')" />
+      data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
   </div>
   <ui5-checkbox
     id="filter-uncategorized"
     text="Uncategorized only"
     {% if data.Signals.UncategorizedOnly %}checked{% endif %}
-    data-on:change="$uncategorizedOnly = evt.target.checked; $txLimit = 50; @get('/app')">
+    data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
   </ui5-checkbox>
   <ui5-checkbox
     id="filter-transfers"
     text="Show transfers"
     {% if data.Signals.IncludeTransfers %}checked{% endif %}
-    data-on:change="$includeTransfers = evt.target.checked; $txLimit = 50; @get('/app')">
+    data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
   </ui5-checkbox>
   {% endif %}
 
   <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txLimit = 50; @get('/app')">
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
     Reset Filters
   </ui5-button>
 </section>
@@ -957,7 +978,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       subtitle-text="Direct and rolled-up subtree costs">
       {% if data.Report.SelectedCategory != nil %}
       <ui5-button slot="action" design="Transparent"
-        data-on:click="$categoryId = 0; @get('/app')">
+        data-on:click="$categoryId = 0; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
         Show All
       </ui5-button>
       {% endif %}
@@ -977,7 +998,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
             <div class="fin-tree-cell" style="padding-left: {%d node.Depth * 22 %}px;">
               <span class="fin-swatch" style="background: {%s node.Category.Color %};"></span>
               <button type="button" class="fin-tree-link"
-                data-on:click="$categoryId = {%dl node.Category.ID %}; @get('/app')">
+                data-on:click="$categoryId = {%dl node.Category.ID %}; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
                 {%s node.Category.Name %}
               </button>
             </div>
@@ -1001,21 +1022,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       {% if data.DashItemsTotal == 0 %}
       <div class="fin-empty">No categorized items in this selection. Assign categories in the Transactions tab.</div>
       {% else %}
-      <ui5-table id="tbl-dashboard-items" overflow-mode="Scroll">
-        <ui5-table-header-row slot="headerRow">
-          <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
-          <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
-        </ui5-table-header-row>
-        {%= DashItemRows(data) %}
-      </ui5-table>
-      {% if data.DashItemsHasMore %}
-      <div id="dash-items-load-more" class="fin-load-more"
-        data-on-intersect__once="@get('/dashboard/items/more?offset={%d data.DashItemsNextOffset %}')">
-        Loading more items ({%d data.DashItemsNextOffset %} of {%d data.DashItemsTotal %})...
-      </div>
-      {% endif %}
+      {%= DashItemsTable(data) %}
       {% endif %}
     </div>
   </ui5-card>
@@ -1091,46 +1098,16 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     </ui5-button>
   </ui5-card-header>
   <div class="fin-card-body fin-table-wrap">
-    {% if len(data.Transactions) == 0 %}
+    {% if data.TxTotalCount == 0 %}
     <div class="fin-empty">No transactions match the current filter.</div>
     {% else %}
-    <ui5-table id="tbl-transactions" overflow-mode="Scroll">
-      <ui5-table-header-row slot="headerRow">
-        <ui5-table-header-cell
-          id="col-tx-date"
-          width="125px"
-          interactive
-          sort-indicator="{% if data.Signals.TxSortBy == "date" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-          data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txLimit = 50; @get('/app')">
-          <span>Date</span>
-        </ui5-table-header-cell>
-        <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
-        <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
-        <ui5-table-header-cell
-          id="col-tx-amount"
-          width="120px"
-          interactive
-          sort-indicator="{% if data.Signals.TxSortBy == "amount" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-          data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txLimit = 50; @get('/app')">
-          <span>Amount</span>
-        </ui5-table-header-cell>
-        <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
-        <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
-      </ui5-table-header-row>
-      {%= TxRows(data) %}
-    </ui5-table>
-    {% if data.TxHasMore %}
-    <div id="tx-load-more" class="fin-load-more"
-      data-on-intersect__once="@get('/transactions/more?offset={%d data.TxNextOffset %}')">
-      Loading more transactions ({%d data.TxNextOffset %} of {%d data.TxTotalCount %})...
-    </div>
-    {% endif %}
+    {%= TxTable(data) %}
     {% endif %}
   </div>
 </ui5-card>
 ```
 
-### Progressive Row Partials (`tx_rows.qtpl` & `dash_item_rows.qtpl`)
+### Virtualized Table Views (`tx_rows.qtpl` & `dash_item_rows.qtpl`)
 
 ```html internal/web/tx_rows.qtpl
 {% import (
@@ -1138,89 +1115,133 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
 	"fin/internal/store"
 ) %}
 
-{% func TxRows(data PageData) %}{% for _, tx := range data.Transactions %}
-<ui5-table-row id="tx-row-{%dl tx.ID %}" class="{% if tx.IsTransfer %}fin-transfer-row{% endif %}">
-  <ui5-table-cell><span class="fin-num">{%s tx.TxDate %}</span></ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <ui5-tag design="Set2" color-scheme="{% if tx.Institution == "lloyds" %}8{% elseif tx.Institution == "barclays" %}5{% else %}6{% endif %}">
-        {%s strings.ToUpper(tx.Institution) %}
-      </ui5-tag>
-      <div class="fin-muted">{%s tx.AccountName %}</div>
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <strong>{%s tx.Description %}</strong>
-      {% if tx.IsTransfer %}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{% endif %}
-      {% if tx.TxType != "" %}<div class="fin-muted">{%s tx.TxType %}{% if tx.Reference != "" %} · Ref {%s tx.Reference %}{% endif %}</div>{% endif %}
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-num {% if tx.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">
-      {%s store.FormatGBP(tx.AmountPence) %}
-    </span>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    {% if tx.IsSplit() %}
-    <div>
-      <ui5-tag design="Set2" color-scheme="5">Split ({%d len(tx.Allocations) %})</ui5-tag>
-      {% for _, a := range tx.Allocations %}
-      <div class="fin-muted">
-        <span class="fin-swatch" style="background: {%s a.CategoryColor %};"></span>
-        {%s a.CategoryName %}: {%s store.FormatGBP(a.AmountPence) %}{% if a.Memo != "" %} ({%s a.Memo %}){% endif %}
+{% func TxTable(data PageData) %}<ui5-table id="tbl-transactions" overflow-mode="Scroll" class="fin-virtual-table">
+  <ui5-table-virtualizer
+    id="tx-virtualizer"
+    slot="features"
+    row-count="{%d data.TxTotalCount %}"
+    row-height="60"
+    extra-rows="3"
+    data-on:range-change="if (evt.detail.first < $txRangeFirst || evt.detail.last > $txRangeLast) { $txRangeFirst = evt.detail.first; $txRangeLast = evt.detail.last; @get('/transactions/range?first=' + evt.detail.first + '&amp;last=' + evt.detail.last); }">
+  </ui5-table-virtualizer>
+  <ui5-table-header-row id="tx-header-row" slot="headerRow" sticky>
+    <ui5-table-header-cell
+      id="col-tx-date"
+      width="125px"
+      interactive
+      sort-indicator="{% if data.Signals.TxSortBy == "date" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
+      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      <span>Date</span>
+    </ui5-table-header-cell>
+    <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
+    <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
+    <ui5-table-header-cell
+      id="col-tx-amount"
+      width="120px"
+      interactive
+      sort-indicator="{% if data.Signals.TxSortBy == "amount" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
+      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      <span>Amount</span>
+    </ui5-table-header-cell>
+    <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
+  </ui5-table-header-row>
+  {% for i, tx := range data.Transactions %}
+  <ui5-table-row id="tx-vslot-{%d i %}" position="{%d data.TxRangeFirst + i %}" data-tx-id="{%dl tx.ID %}" class="{% if tx.IsTransfer %}fin-transfer-row{% endif %}">
+    <ui5-table-cell><span class="fin-num">{%s tx.TxDate %}</span></ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <ui5-tag design="Set2" color-scheme="{% if tx.Institution == "lloyds" %}8{% elseif tx.Institution == "barclays" %}5{% else %}6{% endif %}">
+          {%s strings.ToUpper(tx.Institution) %}
+        </ui5-tag>
+        <div class="fin-muted fin-vcell-ellipsis">{%s tx.AccountName %}</div>
       </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    {% code singleID := tx.SingleCategoryID() %}
-    <select class="fin-native-select"
-      data-on:change="@post('/transactions/{%dl tx.ID %}/category?categoryId=' + evt.target.value)">
-      <option value="0"{% if singleID == 0 %} selected{% endif %}>-- Uncategorized --</option>
-      {% for _, opt := range data.Report.CategoryOptions %}
-      <option value="{%dl opt.ID %}"{% if opt.ID == singleID %} selected{% endif %}>{%s opt.FullPath %}</option>
-      {% endfor %}
-    </select>
-    {% endif %}
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <div class="fin-actions-inline">
-      <ui5-button design="Transparent" icon="split"
-        data-on:click="@post('/transactions/{%dl tx.ID %}/split/open')">
-        Split
-      </ui5-button>
-      <ui5-button design="{% if tx.IsTransfer %}Attention{% else %}Transparent{% endif %}"
-        data-on:click="@post('/transactions/{%dl tx.ID %}/transfer')">
-        {% if tx.IsTransfer %}Unmark Transfer{% else %}Transfer{% endif %}
-      </ui5-button>
-    </div>
-  </ui5-table-cell>
-</ui5-table-row>
-{% endfor %}{% endfunc %}
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <strong>{%s tx.Description %}</strong>
+        {% if tx.IsTransfer %}<ui5-tag design="Set2" color-scheme="1">Transfer / Ignored</ui5-tag>{% endif %}
+        {% if tx.TxType != "" %}<div class="fin-muted fin-vcell-ellipsis">{%s tx.TxType %}{% if tx.Reference != "" %} · Ref {%s tx.Reference %}{% endif %}</div>{% endif %}
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <span class="fin-num {% if tx.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">
+        {%s store.FormatGBP(tx.AmountPence) %}
+      </span>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      {% if tx.IsSplit() %}
+      <div class="fin-vcell-ellipsis">
+        <ui5-tag design="Set2" color-scheme="5">Split ({%d len(tx.Allocations) %})</ui5-tag>
+        <span class="fin-muted">{% for j, a := range tx.Allocations %}{% if j > 0 %} · {% endif %}{%s a.CategoryName %}: {%s store.FormatGBP(a.AmountPence) %}{% endfor %}</span>
+      </div>
+      {% else %}
+      {% code singleID := tx.SingleCategoryID() %}
+      <select id="tx-cat-{%dl tx.ID %}" class="fin-native-select"
+        data-on:change="@post('/transactions/{%dl tx.ID %}/category?categoryId=' + evt.target.value)">
+        <option value="0"{% if singleID == 0 %} selected{% endif %}>-- Uncategorized --</option>
+        {% for _, opt := range data.Report.CategoryOptions %}
+        <option value="{%dl opt.ID %}"{% if opt.ID == singleID %} selected{% endif %}>{%s opt.FullPath %}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-actions-inline">
+        <ui5-button design="Transparent" icon="split"
+          data-on:click="@post('/transactions/{%dl tx.ID %}/split/open')">
+          Split
+        </ui5-button>
+        <ui5-button design="{% if tx.IsTransfer %}Attention{% else %}Transparent{% endif %}"
+          data-on:click="@post('/transactions/{%dl tx.ID %}/transfer')">
+          {% if tx.IsTransfer %}Unmark Transfer{% else %}Transfer{% endif %}
+        </ui5-button>
+      </div>
+    </ui5-table-cell>
+  </ui5-table-row>
+  {% endfor %}
+</ui5-table>{% endfunc %}
 ```
 
 ```html internal/web/dash_item_rows.qtpl
 {% import "fin/internal/store" %}
 
-{% func DashItemRows(data PageData) %}{% for _, item := range data.DashItems %}
-<ui5-table-row>
-  <ui5-table-cell><span class="fin-num">{%s item.TxDate %}</span></ui5-table-cell>
-  <ui5-table-cell>
-    <div>
-      <strong>{%s item.Description %}</strong>
-      {% if item.IsSplit %}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{% endif %}
-      {% if item.Memo != "" %}<div class="fin-muted">{%s item.Memo %}</div>{% endif %}
-      <div class="fin-muted">{%s item.AccountName %}</div>
-    </div>
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-swatch" style="background: {%s item.CategoryColor %};"></span>{%s item.CategoryPath %}
-  </ui5-table-cell>
-  <ui5-table-cell>
-    <span class="fin-num {% if item.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">{%s store.FormatGBP(item.AmountPence) %}</span>
-  </ui5-table-cell>
-</ui5-table-row>
-{% endfor %}{% endfunc %}
+{% func DashItemsTable(data PageData) %}<ui5-table id="tbl-dashboard-items" overflow-mode="Scroll" class="fin-virtual-table-dash">
+  <ui5-table-virtualizer
+    id="dash-virtualizer"
+    slot="features"
+    row-count="{%d data.DashItemsTotal %}"
+    row-height="60"
+    extra-rows="3"
+    data-on:range-change="if (evt.detail.first < $dashRangeFirst || evt.detail.last > $dashRangeLast) { $dashRangeFirst = evt.detail.first; $dashRangeLast = evt.detail.last; @get('/dashboard/items/range?first=' + evt.detail.first + '&amp;last=' + evt.detail.last); }">
+  </ui5-table-virtualizer>
+  <ui5-table-header-row id="dash-items-header-row" slot="headerRow" sticky>
+    <ui5-table-header-cell width="110px"><span>Date</span></ui5-table-header-cell>
+    <ui5-table-header-cell min-width="200px"><span>Item / Merchant</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="180px"><span>Category</span></ui5-table-header-cell>
+    <ui5-table-header-cell width="110px"><span>Cost</span></ui5-table-header-cell>
+  </ui5-table-header-row>
+  {% for i, item := range data.DashItems %}
+  <ui5-table-row id="dash-vslot-{%d i %}" position="{%d data.DashRangeFirst + i %}">
+    <ui5-table-cell><span class="fin-num">{%s item.TxDate %}</span></ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <strong>{%s item.Description %}</strong>
+        {% if item.IsSplit %}<ui5-tag design="Set2" color-scheme="5">Split</ui5-tag>{% endif %}
+        <div class="fin-muted fin-vcell-ellipsis">{% if item.Memo != "" %}{%s item.Memo %} · {% endif %}{%s item.AccountName %}</div>
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <div class="fin-vcell-ellipsis">
+        <span class="fin-swatch" style="background: {%s item.CategoryColor %};"></span>{%s item.CategoryPath %}
+      </div>
+    </ui5-table-cell>
+    <ui5-table-cell>
+      <span class="fin-num {% if item.AmountPence < 0 %}fin-credit{% else %}fin-spend{% endif %}">{%s store.FormatGBP(item.AmountPence) %}</span>
+    </ui5-table-cell>
+  </ui5-table-row>
+  {% endfor %}
+</ui5-table>{% endfunc %}
 ```
 
 Notice that inside `TxRows` we compute `singleID := tx.SingleCategoryID()` once before ranging over `data.Report.CategoryOptions` so each row's inline `<select>` cleanly marks the transaction's currently assigned category with zero reflection or repeated method calls.

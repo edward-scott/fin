@@ -55,7 +55,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 	}
 //line internal/web/app.qtpl:18
 	qw422016.N().S(`"
-      data-on:click="$tab = 'dashboard'; @get('/app')">
+      data-on:click="$tab = 'dashboard'; $dashRangeFirst = 0; $dashRangeLast = 24; @get('/app')">
       Dashboard &amp; Reports
     </ui5-button>
     <ui5-button
@@ -75,7 +75,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 	}
 //line internal/web/app.qtpl:26
 	qw422016.N().S(`"
-      data-on:click="$tab = 'transactions'; $txLimit = 50; @get('/app')">
+      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 24; @get('/app')">
       Transactions (`)
 //line internal/web/app.qtpl:28
 	qw422016.N().D(data.TxTotalCount)
@@ -210,21 +210,21 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <ui5-label for="filter-from">From Date</ui5-label>
         <input id="filter-from" type="date" class="fin-date-input"
           data-bind="dateFrom"
-          data-on:change="$txLimit = 50; @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-to">To Date</ui5-label>
         <input id="filter-to" type="date" class="fin-date-input"
           data-bind="dateTo"
-          data-on:change="$txLimit = 50; @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-account">Account</ui5-label>
         <select id="filter-account" class="fin-native-select"
           data-bind="accountId"
-          data-on:change="$txLimit = 50; @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"`)
 //line internal/web/app.qtpl:93
 		if int64(data.Signals.AccountID) == 0 {
@@ -268,7 +268,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
         <select id="filter-category" class="fin-native-select"
           data-bind="categoryId"
-          data-on:change="$txLimit = 50; @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"`)
 //line internal/web/app.qtpl:105
 		if int64(data.Signals.CategoryID) == 0 {
@@ -318,7 +318,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <input id="filter-search" type="search" class="fin-native-input"
           placeholder="e.g. Tesco, Octopus..."
           data-bind="search"
-          data-on:input__debounce.250ms="$txLimit = 50; @get('/app')" />
+          data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
       </div>
       <ui5-checkbox
         id="filter-uncategorized"
@@ -332,7 +332,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 			}
 //line internal/web/app.qtpl:123
 			qw422016.N().S(`
-        data-on:change="$uncategorizedOnly = evt.target.checked; $txLimit = 50; @get('/app')">
+        data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       <ui5-checkbox
         id="filter-transfers"
@@ -346,7 +346,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 			}
 //line internal/web/app.qtpl:129
 			qw422016.N().S(`
-        data-on:change="$includeTransfers = evt.target.checked; $txLimit = 50; @get('/app')">
+        data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       `)
 //line internal/web/app.qtpl:132
@@ -355,7 +355,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 		qw422016.N().S(`
 
       <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txLimit = 50; @get('/app')">
+        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
         Reset Filters
       </ui5-button>
     </section>
@@ -523,7 +523,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 //line internal/web/app.qtpl:225
 				qw422016.N().S(`
             <ui5-button slot="action" design="Transparent"
-              data-on:click="$categoryId = 0; @get('/app')">
+              data-on:click="$categoryId = 0; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
               Show All
             </ui5-button>
             `)
@@ -575,7 +575,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 //line internal/web/app.qtpl:247
 				qw422016.N().DL(node.Category.ID)
 //line internal/web/app.qtpl:247
-				qw422016.N().S(`; @get('/app')">
+				qw422016.N().S(`; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
                       `)
 //line internal/web/app.qtpl:248
 				qw422016.E().S(node.Category.Name)
@@ -665,85 +665,51 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 			} else {
 //line internal/web/app.qtpl:270
 				qw422016.N().S(`
-            <ui5-table id="tbl-dashboard-items" overflow-mode="Scroll">
-              <ui5-table-header-row slot="headerRow">
-                <ui5-table-header-cell><span>Date</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Item / Merchant</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Category</span></ui5-table-header-cell>
-                <ui5-table-header-cell><span>Cost</span></ui5-table-header-cell>
-              </ui5-table-header-row>
-              `)
-//line internal/web/app.qtpl:278
-				StreamDashItemRows(qw422016, data)
-//line internal/web/app.qtpl:278
-				qw422016.N().S(`
-            </ui5-table>
             `)
-//line internal/web/app.qtpl:280
-				if data.DashItemsHasMore {
-//line internal/web/app.qtpl:280
-					qw422016.N().S(`
-            <div id="dash-items-load-more" class="fin-load-more"
-              data-on-intersect__once="@get('/dashboard/items/more?offset=`)
-//line internal/web/app.qtpl:282
-					qw422016.N().D(data.DashItemsNextOffset)
-//line internal/web/app.qtpl:282
-					qw422016.N().S(`')">
-              Loading more items (`)
-//line internal/web/app.qtpl:283
-					qw422016.N().D(data.DashItemsNextOffset)
-//line internal/web/app.qtpl:283
-					qw422016.N().S(` of `)
-//line internal/web/app.qtpl:283
-					qw422016.N().D(data.DashItemsTotal)
-//line internal/web/app.qtpl:283
-					qw422016.N().S(`)...
-            </div>
-            `)
-//line internal/web/app.qtpl:285
-				}
-//line internal/web/app.qtpl:285
+//line internal/web/app.qtpl:271
+				StreamDashItemsTable(qw422016, data)
+//line internal/web/app.qtpl:271
 				qw422016.N().S(`
             `)
-//line internal/web/app.qtpl:286
+//line internal/web/app.qtpl:272
 			}
-//line internal/web/app.qtpl:286
+//line internal/web/app.qtpl:272
 			qw422016.N().S(`
           </div>
         </ui5-card>
       </section>
       `)
-//line internal/web/app.qtpl:290
+//line internal/web/app.qtpl:276
 		}
-//line internal/web/app.qtpl:290
+//line internal/web/app.qtpl:276
 		qw422016.N().S(`
     </div>
     `)
-//line internal/web/app.qtpl:292
+//line internal/web/app.qtpl:278
 	} else if data.Signals.Tab == "transactions" {
-//line internal/web/app.qtpl:292
+//line internal/web/app.qtpl:278
 		qw422016.N().S(`
     <div id="view-transactions">
       `)
-//line internal/web/app.qtpl:294
+//line internal/web/app.qtpl:280
 		if data.SplitTransaction != nil {
-//line internal/web/app.qtpl:294
+//line internal/web/app.qtpl:280
 			qw422016.N().S(`
       <ui5-card class="fin-split-card">
         <ui5-card-header slot="header"
           title-text="Split Transaction Across Categories"
           subtitle-text="`)
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.E().S(data.SplitTransaction.TxDate)
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.N().S(` · `)
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.E().S(data.SplitTransaction.Description)
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.N().S(` · Total: `)
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.E().S(store.FormatGBP(data.SplitTransaction.AmountPence))
-//line internal/web/app.qtpl:298
+//line internal/web/app.qtpl:284
 			qw422016.N().S(`">
           <ui5-button slot="action" design="Transparent" icon="decline"
             data-on:click="@post('/transactions/split/close')">
@@ -752,85 +718,85 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         </ui5-card-header>
         <div class="fin-card-body">
           `)
-//line internal/web/app.qtpl:305
+//line internal/web/app.qtpl:291
 			for i, row := range data.Signals.SplitRows {
-//line internal/web/app.qtpl:305
+//line internal/web/app.qtpl:291
 				qw422016.N().S(`
           <div class="fin-split-row">
             <select class="fin-native-select"
               data-on:change="$splitRows[`)
-//line internal/web/app.qtpl:308
+//line internal/web/app.qtpl:294
 				qw422016.N().D(i)
-//line internal/web/app.qtpl:308
+//line internal/web/app.qtpl:294
 				qw422016.N().S(`].categoryId = Number(evt.target.value)">
               <option value="0">-- Choose category --</option>
               `)
-//line internal/web/app.qtpl:310
+//line internal/web/app.qtpl:296
 				for _, opt := range data.Report.CategoryOptions {
-//line internal/web/app.qtpl:310
+//line internal/web/app.qtpl:296
 					qw422016.N().S(`
               <option value="`)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					qw422016.N().DL(opt.ID)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					qw422016.N().S(`"`)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					if opt.ID == int64(row.CategoryID) {
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 						qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					}
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					qw422016.N().S(`>`)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					qw422016.E().S(opt.FullPath)
-//line internal/web/app.qtpl:311
+//line internal/web/app.qtpl:297
 					qw422016.N().S(`</option>
               `)
-//line internal/web/app.qtpl:312
+//line internal/web/app.qtpl:298
 				}
-//line internal/web/app.qtpl:312
+//line internal/web/app.qtpl:298
 				qw422016.N().S(`
             </select>
 
             <input type="text" class="fin-native-input fin-num"
               placeholder="0.00"
               value="`)
-//line internal/web/app.qtpl:317
+//line internal/web/app.qtpl:303
 				qw422016.E().S(row.Amount)
-//line internal/web/app.qtpl:317
+//line internal/web/app.qtpl:303
 				qw422016.N().S(`"
               data-on:input="$splitRows[`)
-//line internal/web/app.qtpl:318
+//line internal/web/app.qtpl:304
 				qw422016.N().D(i)
-//line internal/web/app.qtpl:318
+//line internal/web/app.qtpl:304
 				qw422016.N().S(`].amount = evt.target.value" />
 
             <input type="text" class="fin-native-input"
               placeholder="Optional item memo (e.g. cleaning supplies)"
               value="`)
-//line internal/web/app.qtpl:322
+//line internal/web/app.qtpl:308
 				qw422016.E().S(row.Memo)
-//line internal/web/app.qtpl:322
+//line internal/web/app.qtpl:308
 				qw422016.N().S(`"
               data-on:input="$splitRows[`)
-//line internal/web/app.qtpl:323
+//line internal/web/app.qtpl:309
 				qw422016.N().D(i)
-//line internal/web/app.qtpl:323
+//line internal/web/app.qtpl:309
 				qw422016.N().S(`].memo = evt.target.value" />
 
             <ui5-button design="Transparent" icon="delete"
               data-on:click="@post('/transactions/split/remove-row/`)
-//line internal/web/app.qtpl:326
+//line internal/web/app.qtpl:312
 				qw422016.N().D(i)
-//line internal/web/app.qtpl:326
+//line internal/web/app.qtpl:312
 				qw422016.N().S(`')">
             </ui5-button>
           </div>
           `)
-//line internal/web/app.qtpl:329
+//line internal/web/app.qtpl:315
 			}
-//line internal/web/app.qtpl:329
+//line internal/web/app.qtpl:315
 			qw422016.N().S(`
 
           <div class="fin-actions-inline" style="margin-top: 0.75rem;">
@@ -844,9 +810,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
             </ui5-button>
             <span class="fin-muted">
               Target total: <strong>`)
-//line internal/web/app.qtpl:341
+//line internal/web/app.qtpl:327
 			qw422016.E().S(store.FormatGBP(data.SplitTransaction.AmountPence))
-//line internal/web/app.qtpl:341
+//line internal/web/app.qtpl:327
 			qw422016.N().S(`</strong>
               (split lines must sum to the exact penny).
             </span>
@@ -854,9 +820,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         </div>
       </ui5-card>
       `)
-//line internal/web/app.qtpl:347
+//line internal/web/app.qtpl:333
 		}
-//line internal/web/app.qtpl:347
+//line internal/web/app.qtpl:333
 		qw422016.N().S(`
 
       <ui5-card>
@@ -870,123 +836,33 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         </ui5-card-header>
         <div class="fin-card-body fin-table-wrap">
           `)
-//line internal/web/app.qtpl:359
-		if len(data.Transactions) == 0 {
-//line internal/web/app.qtpl:359
+//line internal/web/app.qtpl:345
+		if data.TxTotalCount == 0 {
+//line internal/web/app.qtpl:345
 			qw422016.N().S(`
           <div class="fin-empty">No transactions match the current filter.</div>
           `)
-//line internal/web/app.qtpl:361
+//line internal/web/app.qtpl:347
 		} else {
-//line internal/web/app.qtpl:361
-			qw422016.N().S(`
-          <ui5-table id="tbl-transactions" overflow-mode="Scroll">
-            <ui5-table-header-row slot="headerRow">
-              <ui5-table-header-cell
-                id="col-tx-date"
-                width="125px"
-                interactive
-                sort-indicator="`)
-//line internal/web/app.qtpl:368
-			if data.Signals.TxSortBy == "date" {
-//line internal/web/app.qtpl:368
-				if data.Signals.TxSortDir == "asc" {
-//line internal/web/app.qtpl:368
-					qw422016.N().S(`Ascending`)
-//line internal/web/app.qtpl:368
-				} else {
-//line internal/web/app.qtpl:368
-					qw422016.N().S(`Descending`)
-//line internal/web/app.qtpl:368
-				}
-//line internal/web/app.qtpl:368
-			} else {
-//line internal/web/app.qtpl:368
-				qw422016.N().S(`None`)
-//line internal/web/app.qtpl:368
-			}
-//line internal/web/app.qtpl:368
-			qw422016.N().S(`"
-                data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txLimit = 50; @get('/app')">
-                <span>Date</span>
-              </ui5-table-header-cell>
-              <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
-              <ui5-table-header-cell min-width="240px"><span>Description</span></ui5-table-header-cell>
-              <ui5-table-header-cell
-                id="col-tx-amount"
-                width="120px"
-                interactive
-                sort-indicator="`)
-//line internal/web/app.qtpl:378
-			if data.Signals.TxSortBy == "amount" {
-//line internal/web/app.qtpl:378
-				if data.Signals.TxSortDir == "asc" {
-//line internal/web/app.qtpl:378
-					qw422016.N().S(`Ascending`)
-//line internal/web/app.qtpl:378
-				} else {
-//line internal/web/app.qtpl:378
-					qw422016.N().S(`Descending`)
-//line internal/web/app.qtpl:378
-				}
-//line internal/web/app.qtpl:378
-			} else {
-//line internal/web/app.qtpl:378
-				qw422016.N().S(`None`)
-//line internal/web/app.qtpl:378
-			}
-//line internal/web/app.qtpl:378
-			qw422016.N().S(`"
-                data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txLimit = 50; @get('/app')">
-                <span>Amount</span>
-              </ui5-table-header-cell>
-              <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
-              <ui5-table-header-cell width="210px"><span>Actions</span></ui5-table-header-cell>
-            </ui5-table-header-row>
-            `)
-//line internal/web/app.qtpl:385
-			StreamTxRows(qw422016, data)
-//line internal/web/app.qtpl:385
-			qw422016.N().S(`
-          </ui5-table>
-          `)
-//line internal/web/app.qtpl:387
-			if data.TxHasMore {
-//line internal/web/app.qtpl:387
-				qw422016.N().S(`
-          <div id="tx-load-more" class="fin-load-more"
-            data-on-intersect__once="@get('/transactions/more?offset=`)
-//line internal/web/app.qtpl:389
-				qw422016.N().D(data.TxNextOffset)
-//line internal/web/app.qtpl:389
-				qw422016.N().S(`')">
-            Loading more transactions (`)
-//line internal/web/app.qtpl:390
-				qw422016.N().D(data.TxNextOffset)
-//line internal/web/app.qtpl:390
-				qw422016.N().S(` of `)
-//line internal/web/app.qtpl:390
-				qw422016.N().D(data.TxTotalCount)
-//line internal/web/app.qtpl:390
-				qw422016.N().S(`)...
-          </div>
-          `)
-//line internal/web/app.qtpl:392
-			}
-//line internal/web/app.qtpl:392
+//line internal/web/app.qtpl:347
 			qw422016.N().S(`
           `)
-//line internal/web/app.qtpl:393
+//line internal/web/app.qtpl:348
+			StreamTxTable(qw422016, data)
+//line internal/web/app.qtpl:348
+			qw422016.N().S(`
+          `)
+//line internal/web/app.qtpl:349
 		}
-//line internal/web/app.qtpl:393
+//line internal/web/app.qtpl:349
 		qw422016.N().S(`
         </div>
       </ui5-card>
     </div>
     `)
-//line internal/web/app.qtpl:397
+//line internal/web/app.qtpl:353
 	} else if data.Signals.Tab == "categories" {
-//line internal/web/app.qtpl:397
+//line internal/web/app.qtpl:353
 		qw422016.N().S(`
     <div id="view-categories">
       <div class="fin-two-col">
@@ -1010,40 +886,40 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <select id="new-cat-parent" class="fin-native-select"
                   data-bind="newCatParentId">
                   <option value="0"`)
-//line internal/web/app.qtpl:419
+//line internal/web/app.qtpl:375
 		if int64(data.Signals.NewCatParentID) == 0 {
-//line internal/web/app.qtpl:419
+//line internal/web/app.qtpl:375
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:419
+//line internal/web/app.qtpl:375
 		}
-//line internal/web/app.qtpl:419
+//line internal/web/app.qtpl:375
 		qw422016.N().S(`>None (Top-Level Root)</option>
                   `)
-//line internal/web/app.qtpl:420
+//line internal/web/app.qtpl:376
 		for _, opt := range data.Report.CategoryOptions {
-//line internal/web/app.qtpl:420
+//line internal/web/app.qtpl:376
 			qw422016.N().S(`
                   <option value="`)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			qw422016.N().DL(opt.ID)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			qw422016.N().S(`"`)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			if opt.ID == int64(data.Signals.NewCatParentID) {
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 				qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			}
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			qw422016.N().S(`>`)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			qw422016.E().S(opt.FullPath)
-//line internal/web/app.qtpl:421
+//line internal/web/app.qtpl:377
 			qw422016.N().S(`</option>
                   `)
-//line internal/web/app.qtpl:422
+//line internal/web/app.qtpl:378
 		}
-//line internal/web/app.qtpl:422
+//line internal/web/app.qtpl:378
 		qw422016.N().S(`
                 </select>
               </div>
@@ -1069,9 +945,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
           </ui5-card-header>
           <div class="fin-card-body fin-table-wrap">
             `)
-//line internal/web/app.qtpl:446
+//line internal/web/app.qtpl:402
 		if int64(data.Signals.EditCatID) > 0 {
-//line internal/web/app.qtpl:446
+//line internal/web/app.qtpl:402
 			qw422016.N().S(`
             <div class="fin-filter-bar" style="border-color: var(--fin-accent);">
               <div class="fin-field">
@@ -1084,40 +960,40 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <select id="edit-cat-parent" class="fin-native-select"
                   data-bind="editCatParentId">
                   <option value="0"`)
-//line internal/web/app.qtpl:457
+//line internal/web/app.qtpl:413
 			if int64(data.Signals.EditCatParentID) == 0 {
-//line internal/web/app.qtpl:457
+//line internal/web/app.qtpl:413
 				qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:457
+//line internal/web/app.qtpl:413
 			}
-//line internal/web/app.qtpl:457
+//line internal/web/app.qtpl:413
 			qw422016.N().S(`>Top-Level Root</option>
                   `)
-//line internal/web/app.qtpl:458
+//line internal/web/app.qtpl:414
 			for _, opt := range data.Report.CategoryOptions {
-//line internal/web/app.qtpl:458
+//line internal/web/app.qtpl:414
 				qw422016.N().S(`
                   <option value="`)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				qw422016.N().DL(opt.ID)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				qw422016.N().S(`"`)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				if opt.ID == int64(data.Signals.EditCatParentID) {
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 					qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				}
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				qw422016.N().S(`>`)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				qw422016.E().S(opt.FullPath)
-//line internal/web/app.qtpl:459
+//line internal/web/app.qtpl:415
 				qw422016.N().S(`</option>
                   `)
-//line internal/web/app.qtpl:460
+//line internal/web/app.qtpl:416
 			}
-//line internal/web/app.qtpl:460
+//line internal/web/app.qtpl:416
 			qw422016.N().S(`
                 </select>
               </div>
@@ -1128,9 +1004,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
               </div>
               <ui5-button design="Emphasized" icon="accept"
                 data-on:click="@post('/categories/`)
-//line internal/web/app.qtpl:469
+//line internal/web/app.qtpl:425
 			qw422016.N().DL(int64(data.Signals.EditCatID))
-//line internal/web/app.qtpl:469
+//line internal/web/app.qtpl:425
 			qw422016.N().S(`/save')">
                 Save
               </ui5-button>
@@ -1140,15 +1016,15 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
               </ui5-button>
             </div>
             `)
-//line internal/web/app.qtpl:477
+//line internal/web/app.qtpl:433
 		}
-//line internal/web/app.qtpl:477
+//line internal/web/app.qtpl:433
 		qw422016.N().S(`
 
             <ui5-table id="tbl-categories-`)
-//line internal/web/app.qtpl:479
+//line internal/web/app.qtpl:435
 		qw422016.N().DL(data.RenderSeq)
-//line internal/web/app.qtpl:479
+//line internal/web/app.qtpl:435
 		qw422016.N().S(`" overflow-mode="Scroll">
               <ui5-table-header-row slot="headerRow">
                 <ui5-table-header-cell><span>Category Tree</span></ui5-table-header-cell>
@@ -1156,54 +1032,54 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <ui5-table-header-cell><span>Actions</span></ui5-table-header-cell>
               </ui5-table-header-row>
               `)
-//line internal/web/app.qtpl:485
+//line internal/web/app.qtpl:441
 		for _, node := range data.Report.FlatTree {
-//line internal/web/app.qtpl:485
+//line internal/web/app.qtpl:441
 			qw422016.N().S(`
               <ui5-table-row>
                 <ui5-table-cell>
                   <div class="fin-tree-cell" style="padding-left: `)
-//line internal/web/app.qtpl:488
+//line internal/web/app.qtpl:444
 			qw422016.N().D(node.Depth * 22)
-//line internal/web/app.qtpl:488
+//line internal/web/app.qtpl:444
 			qw422016.N().S(`px;">
                     <span class="fin-swatch" style="background: `)
-//line internal/web/app.qtpl:489
+//line internal/web/app.qtpl:445
 			qw422016.E().S(node.Category.Color)
-//line internal/web/app.qtpl:489
+//line internal/web/app.qtpl:445
 			qw422016.N().S(`;"></span>
                     <strong>`)
-//line internal/web/app.qtpl:490
+//line internal/web/app.qtpl:446
 			qw422016.E().S(node.Category.Name)
-//line internal/web/app.qtpl:490
+//line internal/web/app.qtpl:446
 			qw422016.N().S(`</strong>
                     <span class="fin-muted">(`)
-//line internal/web/app.qtpl:491
+//line internal/web/app.qtpl:447
 			qw422016.N().D(node.SubtreeCount)
-//line internal/web/app.qtpl:491
+//line internal/web/app.qtpl:447
 			qw422016.N().S(`)</span>
                   </div>
                 </ui5-table-cell>
                 <ui5-table-cell><span class="fin-num">`)
-//line internal/web/app.qtpl:494
+//line internal/web/app.qtpl:450
 			qw422016.E().S(store.FormatGBP(node.SubtreePence))
-//line internal/web/app.qtpl:494
+//line internal/web/app.qtpl:450
 			qw422016.N().S(`</span></ui5-table-cell>
                 <ui5-table-cell>
                   <div class="fin-actions-inline">
                     <ui5-button design="Transparent" icon="edit"
                       data-on:click="@post('/categories/`)
-//line internal/web/app.qtpl:498
+//line internal/web/app.qtpl:454
 			qw422016.N().DL(node.Category.ID)
-//line internal/web/app.qtpl:498
+//line internal/web/app.qtpl:454
 			qw422016.N().S(`/edit')">
                       Edit
                     </ui5-button>
                     <ui5-button design="Transparent" icon="delete"
                       data-on:click="@post('/categories/`)
-//line internal/web/app.qtpl:502
+//line internal/web/app.qtpl:458
 			qw422016.N().DL(node.Category.ID)
-//line internal/web/app.qtpl:502
+//line internal/web/app.qtpl:458
 			qw422016.N().S(`/delete')">
                       Delete
                     </ui5-button>
@@ -1211,9 +1087,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 </ui5-table-cell>
               </ui5-table-row>
               `)
-//line internal/web/app.qtpl:508
+//line internal/web/app.qtpl:464
 		}
-//line internal/web/app.qtpl:508
+//line internal/web/app.qtpl:464
 		qw422016.N().S(`
             </ui5-table>
           </div>
@@ -1221,9 +1097,9 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
       </div>
     </div>
     `)
-//line internal/web/app.qtpl:514
+//line internal/web/app.qtpl:470
 	} else if data.Signals.Tab == "rules" {
-//line internal/web/app.qtpl:514
+//line internal/web/app.qtpl:470
 		qw422016.N().S(`
     <div id="view-rules">
       <div class="fin-two-col">
@@ -1247,40 +1123,40 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <select id="rule-inst" class="fin-native-select"
                   data-bind="ruleInstitution">
                   <option value=""`)
-//line internal/web/app.qtpl:536
+//line internal/web/app.qtpl:492
 		if data.Signals.RuleInstitution == "" {
-//line internal/web/app.qtpl:536
+//line internal/web/app.qtpl:492
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:536
+//line internal/web/app.qtpl:492
 		}
-//line internal/web/app.qtpl:536
+//line internal/web/app.qtpl:492
 		qw422016.N().S(`>Any</option>
                   <option value="lloyds"`)
-//line internal/web/app.qtpl:537
+//line internal/web/app.qtpl:493
 		if data.Signals.RuleInstitution == "lloyds" {
-//line internal/web/app.qtpl:537
+//line internal/web/app.qtpl:493
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:537
+//line internal/web/app.qtpl:493
 		}
-//line internal/web/app.qtpl:537
+//line internal/web/app.qtpl:493
 		qw422016.N().S(`>Lloyds Bank</option>
                   <option value="barclays"`)
-//line internal/web/app.qtpl:538
+//line internal/web/app.qtpl:494
 		if data.Signals.RuleInstitution == "barclays" {
-//line internal/web/app.qtpl:538
+//line internal/web/app.qtpl:494
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:538
+//line internal/web/app.qtpl:494
 		}
-//line internal/web/app.qtpl:538
+//line internal/web/app.qtpl:494
 		qw422016.N().S(`>Barclays Bank</option>
                   <option value="amex"`)
-//line internal/web/app.qtpl:539
+//line internal/web/app.qtpl:495
 		if data.Signals.RuleInstitution == "amex" {
-//line internal/web/app.qtpl:539
+//line internal/web/app.qtpl:495
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:539
+//line internal/web/app.qtpl:495
 		}
-//line internal/web/app.qtpl:539
+//line internal/web/app.qtpl:495
 		qw422016.N().S(`>American Express</option>
                 </select>
               </div>
@@ -1290,40 +1166,40 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <select id="rule-cat" class="fin-native-select"
                   data-bind="ruleCategoryId">
                   <option value="0"`)
-//line internal/web/app.qtpl:547
+//line internal/web/app.qtpl:503
 		if int64(data.Signals.RuleCategoryID) == 0 {
-//line internal/web/app.qtpl:547
+//line internal/web/app.qtpl:503
 			qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:547
+//line internal/web/app.qtpl:503
 		}
-//line internal/web/app.qtpl:547
+//line internal/web/app.qtpl:503
 		qw422016.N().S(`>None (Transfer Only)</option>
                   `)
-//line internal/web/app.qtpl:548
+//line internal/web/app.qtpl:504
 		for _, opt := range data.Report.CategoryOptions {
-//line internal/web/app.qtpl:548
+//line internal/web/app.qtpl:504
 			qw422016.N().S(`
                   <option value="`)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			qw422016.N().DL(opt.ID)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			qw422016.N().S(`"`)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			if opt.ID == int64(data.Signals.RuleCategoryID) {
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 				qw422016.N().S(` selected`)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			}
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			qw422016.N().S(`>`)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			qw422016.E().S(opt.FullPath)
-//line internal/web/app.qtpl:549
+//line internal/web/app.qtpl:505
 			qw422016.N().S(`</option>
                   `)
-//line internal/web/app.qtpl:550
+//line internal/web/app.qtpl:506
 		}
-//line internal/web/app.qtpl:550
+//line internal/web/app.qtpl:506
 		qw422016.N().S(`
                 </select>
               </div>
@@ -1338,25 +1214,25 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
             <div class="fin-actions-inline" style="margin-top: 0.75rem;">
               <ui5-checkbox id="rule-is-regex" text="Regular Expression"
                 `)
-//line internal/web/app.qtpl:563
+//line internal/web/app.qtpl:519
 		if data.Signals.RuleIsRegex {
-//line internal/web/app.qtpl:563
+//line internal/web/app.qtpl:519
 			qw422016.N().S(`checked`)
-//line internal/web/app.qtpl:563
+//line internal/web/app.qtpl:519
 		}
-//line internal/web/app.qtpl:563
+//line internal/web/app.qtpl:519
 		qw422016.N().S(`
                 data-on:change="$ruleIsRegex = evt.target.checked">
               </ui5-checkbox>
               <ui5-checkbox id="rule-mark-transfer" text="Mark as Transfer / Ignore"
                 `)
-//line internal/web/app.qtpl:567
+//line internal/web/app.qtpl:523
 		if data.Signals.RuleMarkTransfer {
-//line internal/web/app.qtpl:567
+//line internal/web/app.qtpl:523
 			qw422016.N().S(`checked`)
-//line internal/web/app.qtpl:567
+//line internal/web/app.qtpl:523
 		}
-//line internal/web/app.qtpl:567
+//line internal/web/app.qtpl:523
 		qw422016.N().S(`
                 data-on:change="$ruleMarkTransfer = evt.target.checked">
               </ui5-checkbox>
@@ -1378,20 +1254,20 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
           </ui5-card-header>
           <div class="fin-card-body fin-table-wrap">
             `)
-//line internal/web/app.qtpl:587
+//line internal/web/app.qtpl:543
 		if len(data.Rules) == 0 {
-//line internal/web/app.qtpl:587
+//line internal/web/app.qtpl:543
 			qw422016.N().S(`
             <div class="fin-empty">No categorization rules defined yet.</div>
             `)
-//line internal/web/app.qtpl:589
+//line internal/web/app.qtpl:545
 		} else {
-//line internal/web/app.qtpl:589
+//line internal/web/app.qtpl:545
 			qw422016.N().S(`
             <ui5-table id="tbl-rules-`)
-//line internal/web/app.qtpl:590
+//line internal/web/app.qtpl:546
 			qw422016.N().DL(data.RenderSeq)
-//line internal/web/app.qtpl:590
+//line internal/web/app.qtpl:546
 			qw422016.N().S(`" overflow-mode="Scroll">
               <ui5-table-header-row slot="headerRow">
                 <ui5-table-header-cell><span>Prio</span></ui5-table-header-cell>
@@ -1400,98 +1276,98 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <ui5-table-header-cell><span>Remove</span></ui5-table-header-cell>
               </ui5-table-header-row>
               `)
-//line internal/web/app.qtpl:597
+//line internal/web/app.qtpl:553
 			for _, r := range data.Rules {
-//line internal/web/app.qtpl:597
+//line internal/web/app.qtpl:553
 				qw422016.N().S(`
               <ui5-table-row>
                 <ui5-table-cell><span class="fin-num">`)
-//line internal/web/app.qtpl:599
+//line internal/web/app.qtpl:555
 				qw422016.N().D(r.Priority)
-//line internal/web/app.qtpl:599
+//line internal/web/app.qtpl:555
 				qw422016.N().S(`</span></ui5-table-cell>
                 <ui5-table-cell>
                   <code>`)
-//line internal/web/app.qtpl:601
+//line internal/web/app.qtpl:557
 				qw422016.E().S(r.Pattern)
-//line internal/web/app.qtpl:601
+//line internal/web/app.qtpl:557
 				qw422016.N().S(`</code>
                   `)
-//line internal/web/app.qtpl:602
+//line internal/web/app.qtpl:558
 				if r.IsRegex {
-//line internal/web/app.qtpl:602
+//line internal/web/app.qtpl:558
 					qw422016.N().S(`<ui5-tag design="Set2" color-scheme="3">Regex</ui5-tag>`)
-//line internal/web/app.qtpl:602
+//line internal/web/app.qtpl:558
 				}
-//line internal/web/app.qtpl:602
+//line internal/web/app.qtpl:558
 				qw422016.N().S(`
                   `)
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 				if r.Institution != "" {
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 					qw422016.N().S(`<ui5-tag design="Set2" color-scheme="6">`)
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 					qw422016.E().S(strings.ToUpper(r.Institution))
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 					qw422016.N().S(`</ui5-tag>`)
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 				}
-//line internal/web/app.qtpl:603
+//line internal/web/app.qtpl:559
 				qw422016.N().S(`
                 </ui5-table-cell>
                 <ui5-table-cell>
                   `)
-//line internal/web/app.qtpl:606
+//line internal/web/app.qtpl:562
 				if r.MarkTransfer {
-//line internal/web/app.qtpl:606
+//line internal/web/app.qtpl:562
 					qw422016.N().S(`<ui5-tag design="Set2" color-scheme="1">Transfer</ui5-tag>`)
-//line internal/web/app.qtpl:606
+//line internal/web/app.qtpl:562
 				}
-//line internal/web/app.qtpl:606
+//line internal/web/app.qtpl:562
 				qw422016.N().S(`
                   `)
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 				if r.CategoryName != "" {
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 					qw422016.N().S(`<span>`)
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 					qw422016.E().S(r.CategoryName)
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 					qw422016.N().S(`</span>`)
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 				}
-//line internal/web/app.qtpl:607
+//line internal/web/app.qtpl:563
 				qw422016.N().S(`
                 </ui5-table-cell>
                 <ui5-table-cell>
                   <ui5-button design="Transparent" icon="delete"
                     data-on:click="@post('/rules/`)
-//line internal/web/app.qtpl:611
+//line internal/web/app.qtpl:567
 				qw422016.N().DL(r.ID)
-//line internal/web/app.qtpl:611
+//line internal/web/app.qtpl:567
 				qw422016.N().S(`/delete')">
                   </ui5-button>
                 </ui5-table-cell>
               </ui5-table-row>
               `)
-//line internal/web/app.qtpl:615
+//line internal/web/app.qtpl:571
 			}
-//line internal/web/app.qtpl:615
+//line internal/web/app.qtpl:571
 			qw422016.N().S(`
             </ui5-table>
             `)
-//line internal/web/app.qtpl:617
+//line internal/web/app.qtpl:573
 		}
-//line internal/web/app.qtpl:617
+//line internal/web/app.qtpl:573
 		qw422016.N().S(`
           </div>
         </ui5-card>
       </div>
     </div>
     `)
-//line internal/web/app.qtpl:622
+//line internal/web/app.qtpl:578
 	} else if data.Signals.Tab == "import" {
-//line internal/web/app.qtpl:622
+//line internal/web/app.qtpl:578
 		qw422016.N().S(`
     <div id="view-import">
       <div class="fin-two-col">
@@ -1518,57 +1394,57 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
             </form>
 
             `)
-//line internal/web/app.qtpl:647
+//line internal/web/app.qtpl:603
 		if data.LastImport != nil {
-//line internal/web/app.qtpl:647
+//line internal/web/app.qtpl:603
 			qw422016.N().S(`
             <div style="margin-top: 1rem;">
               <ui5-title level="H5">Last Import Summary: `)
-//line internal/web/app.qtpl:649
+//line internal/web/app.qtpl:605
 			qw422016.E().S(data.LastImport.Filename)
-//line internal/web/app.qtpl:649
+//line internal/web/app.qtpl:605
 			qw422016.N().S(`</ui5-title>
               <ul>
                 <li>Detected format: <strong>`)
-//line internal/web/app.qtpl:651
+//line internal/web/app.qtpl:607
 			qw422016.E().S(strings.ToUpper(string(data.LastImport.Format)))
-//line internal/web/app.qtpl:651
+//line internal/web/app.qtpl:607
 			qw422016.N().S(`</strong> (`)
-//line internal/web/app.qtpl:651
+//line internal/web/app.qtpl:607
 			qw422016.E().S(data.LastImport.AccountName)
-//line internal/web/app.qtpl:651
+//line internal/web/app.qtpl:607
 			qw422016.N().S(`)</li>
                 <li>Rows parsed: <strong>`)
-//line internal/web/app.qtpl:652
+//line internal/web/app.qtpl:608
 			qw422016.N().D(data.LastImport.TotalRows)
-//line internal/web/app.qtpl:652
+//line internal/web/app.qtpl:608
 			qw422016.N().S(`</strong></li>
                 <li>Newly imported: <strong>`)
-//line internal/web/app.qtpl:653
+//line internal/web/app.qtpl:609
 			qw422016.N().D(data.LastImport.Imported)
-//line internal/web/app.qtpl:653
+//line internal/web/app.qtpl:609
 			qw422016.N().S(`</strong></li>
                 <li>Duplicates skipped: <strong>`)
-//line internal/web/app.qtpl:654
+//line internal/web/app.qtpl:610
 			qw422016.N().D(data.LastImport.SkippedDupes)
-//line internal/web/app.qtpl:654
+//line internal/web/app.qtpl:610
 			qw422016.N().S(`</strong></li>
                 <li>Auto-categorized by rules: <strong>`)
-//line internal/web/app.qtpl:655
+//line internal/web/app.qtpl:611
 			qw422016.N().D(data.LastImport.AutoCategorized)
-//line internal/web/app.qtpl:655
+//line internal/web/app.qtpl:611
 			qw422016.N().S(`</strong></li>
                 <li>Auto-flagged as transfers: <strong>`)
-//line internal/web/app.qtpl:656
+//line internal/web/app.qtpl:612
 			qw422016.N().D(data.LastImport.AutoTransfers)
-//line internal/web/app.qtpl:656
+//line internal/web/app.qtpl:612
 			qw422016.N().S(`</strong></li>
               </ul>
             </div>
             `)
-//line internal/web/app.qtpl:659
+//line internal/web/app.qtpl:615
 		}
-//line internal/web/app.qtpl:659
+//line internal/web/app.qtpl:615
 		qw422016.N().S(`
           </div>
         </ui5-card>
@@ -1580,20 +1456,20 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
           </ui5-card-header>
           <div class="fin-card-body">
             `)
-//line internal/web/app.qtpl:669
+//line internal/web/app.qtpl:625
 		if len(data.Accounts) == 0 {
-//line internal/web/app.qtpl:669
+//line internal/web/app.qtpl:625
 			qw422016.N().S(`
             <div class="fin-empty">No accounts imported yet.</div>
             `)
-//line internal/web/app.qtpl:671
+//line internal/web/app.qtpl:627
 		} else {
-//line internal/web/app.qtpl:671
+//line internal/web/app.qtpl:627
 			qw422016.N().S(`
             <ui5-table id="tbl-accounts-`)
-//line internal/web/app.qtpl:672
+//line internal/web/app.qtpl:628
 			qw422016.N().DL(data.RenderSeq)
-//line internal/web/app.qtpl:672
+//line internal/web/app.qtpl:628
 			qw422016.N().S(`" overflow-mode="Scroll">
               <ui5-table-header-row slot="headerRow">
                 <ui5-table-header-cell><span>Account Name</span></ui5-table-header-cell>
@@ -1602,79 +1478,79 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
                 <ui5-table-header-cell><span>Currency</span></ui5-table-header-cell>
               </ui5-table-header-row>
               `)
-//line internal/web/app.qtpl:679
+//line internal/web/app.qtpl:635
 			for _, acct := range data.Accounts {
-//line internal/web/app.qtpl:679
+//line internal/web/app.qtpl:635
 				qw422016.N().S(`
               <ui5-table-row>
                 <ui5-table-cell><strong>`)
-//line internal/web/app.qtpl:681
+//line internal/web/app.qtpl:637
 				qw422016.E().S(acct.Name)
-//line internal/web/app.qtpl:681
+//line internal/web/app.qtpl:637
 				qw422016.N().S(`</strong></ui5-table-cell>
                 <ui5-table-cell>`)
-//line internal/web/app.qtpl:682
+//line internal/web/app.qtpl:638
 				qw422016.E().S(strings.ToUpper(acct.Institution))
-//line internal/web/app.qtpl:682
+//line internal/web/app.qtpl:638
 				qw422016.N().S(`</ui5-table-cell>
                 <ui5-table-cell><code>`)
-//line internal/web/app.qtpl:683
+//line internal/web/app.qtpl:639
 				qw422016.E().S(acct.AccountRef)
-//line internal/web/app.qtpl:683
+//line internal/web/app.qtpl:639
 				qw422016.N().S(`</code></ui5-table-cell>
                 <ui5-table-cell>`)
-//line internal/web/app.qtpl:684
+//line internal/web/app.qtpl:640
 				qw422016.E().S(acct.Currency)
-//line internal/web/app.qtpl:684
+//line internal/web/app.qtpl:640
 				qw422016.N().S(`</ui5-table-cell>
               </ui5-table-row>
               `)
-//line internal/web/app.qtpl:686
+//line internal/web/app.qtpl:642
 			}
-//line internal/web/app.qtpl:686
+//line internal/web/app.qtpl:642
 			qw422016.N().S(`
             </ui5-table>
             `)
-//line internal/web/app.qtpl:688
+//line internal/web/app.qtpl:644
 		}
-//line internal/web/app.qtpl:688
+//line internal/web/app.qtpl:644
 		qw422016.N().S(`
           </div>
         </ui5-card>
       </div>
     </div>
     `)
-//line internal/web/app.qtpl:693
+//line internal/web/app.qtpl:649
 	}
-//line internal/web/app.qtpl:693
+//line internal/web/app.qtpl:649
 	qw422016.N().S(`
   </main>
 </div>`)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 }
 
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 func WriteApp(qq422016 qtio422016.Writer, data PageData) {
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	StreamApp(qw422016, data)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	qt422016.ReleaseWriter(qw422016)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 }
 
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 func App(data PageData) string {
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	qb422016 := qt422016.AcquireByteBuffer()
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	WriteApp(qb422016, data)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	qs422016 := string(qb422016.B)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	qt422016.ReleaseByteBuffer(qb422016)
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 	return qs422016
-//line internal/web/app.qtpl:695
+//line internal/web/app.qtpl:651
 }
