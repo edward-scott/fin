@@ -75,7 +75,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 	}
 //line internal/web/app.qtpl:26
 	qw422016.N().S(`"
-      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 24; @get('/app')">
+      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 32; @get('/app')">
       Transactions (`)
 //line internal/web/app.qtpl:28
 	qw422016.N().D(data.TxTotalCount)
@@ -210,21 +210,21 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <ui5-label for="filter-from">From Date</ui5-label>
         <input id="filter-from" type="date" class="fin-date-input"
           data-bind="dateFrom"
-          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-to">To Date</ui5-label>
         <input id="filter-to" type="date" class="fin-date-input"
           data-bind="dateTo"
-          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
       </div>
 
       <div class="fin-field">
         <ui5-label for="filter-account">Account</ui5-label>
         <select id="filter-account" class="fin-native-select"
           data-bind="accountId"
-          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"`)
 //line internal/web/app.qtpl:93
 		if int64(data.Signals.AccountID) == 0 {
@@ -268,7 +268,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
         <select id="filter-category" class="fin-native-select"
           data-bind="categoryId"
-          data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+          data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
           <option value="0"`)
 //line internal/web/app.qtpl:105
 		if int64(data.Signals.CategoryID) == 0 {
@@ -318,7 +318,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
         <input id="filter-search" type="search" class="fin-native-input"
           placeholder="e.g. Tesco, Octopus..."
           data-bind="search"
-          data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
+          data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
       </div>
       <ui5-checkbox
         id="filter-uncategorized"
@@ -332,7 +332,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 			}
 //line internal/web/app.qtpl:123
 			qw422016.N().S(`
-        data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+        data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       <ui5-checkbox
         id="filter-transfers"
@@ -346,7 +346,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 			}
 //line internal/web/app.qtpl:129
 			qw422016.N().S(`
-        data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+        data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       </ui5-checkbox>
       `)
 //line internal/web/app.qtpl:132
@@ -355,7 +355,7 @@ func StreamApp(qw422016 *qt422016.Writer, data PageData) {
 		qw422016.N().S(`
 
       <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+        data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
         Reset Filters
       </ui5-button>
     </section>

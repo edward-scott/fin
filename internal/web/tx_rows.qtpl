@@ -18,7 +18,7 @@
       width="125px"
       interactive
       sort-indicator="{% if data.Signals.TxSortBy == "date" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Date</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
@@ -28,7 +28,7 @@
       width="120px"
       interactive
       sort-indicator="{% if data.Signals.TxSortBy == "amount" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Amount</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>

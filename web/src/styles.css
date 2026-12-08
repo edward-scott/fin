@@ -24,7 +24,7 @@ body {
 .fin-page {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1rem 1.25rem 3rem;
+  padding: 1rem 1.25rem 1.25rem;
 }
 
 .fin-nav {
@@ -213,11 +213,11 @@ ui5-table-cell .fin-native-select {
 }
 
 .fin-virtual-table {
-  height: 580px;
+  height: var(--fin-tx-table-height, clamp(420px, calc(100dvh - 300px), 2400px));
 }
 
 .fin-virtual-table-dash {
-  height: 460px;
+  height: clamp(420px, 55dvh, 760px);
 }
 
 .fin-virtual-table ui5-table-cell,

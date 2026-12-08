@@ -99,7 +99,7 @@ type Signals struct {
 }
 
 const (
-	txDefaultWindow   = 24
+	txDefaultWindow   = 32
 	txBufferRows      = 4
 	txMaxWindow       = 100
 	dashDefaultWindow = 24

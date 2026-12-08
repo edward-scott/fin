@@ -52,11 +52,41 @@ import "@google-web-components/google-chart";
 
 setTheme("sap_horizon");
 
-// Redraw Google Charts on viewport resize so they stay crisp inside responsive UI5 cards.
+// Dynamically size the virtualized Transactions table to fill the remaining viewport height
+// without causing page-level vertical overflow, and notify TableVirtualizer when height grows.
+function syncVirtualTableHeight() {
+  const txTable = document.getElementById("tbl-transactions");
+  if (!txTable) return;
+  const rect = txTable.getBoundingClientRect();
+  const topInDoc = rect.top + window.scrollY;
+  // Reserve 16px card body bottom padding + 20px page bottom padding + border/shadow slack.
+  const available = Math.max(420, Math.floor(window.innerHeight - topInDoc - 44));
+  const prev = parseInt(document.documentElement.style.getPropertyValue("--fin-tx-table-height"), 10);
+  if (!prev || Math.abs(available - prev) > 2) {
+    document.documentElement.style.setProperty("--fin-tx-table-height", `${available}px`);
+    const virt = document.getElementById("tx-virtualizer");
+    if (virt && typeof virt._onScroll === "function") {
+      requestAnimationFrame(() => virt._onScroll());
+    }
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  requestAnimationFrame(syncVirtualTableHeight);
+});
+document.addEventListener("datastar-fetch", (e) => {
+  if (e.detail?.type === "finished") {
+    requestAnimationFrame(syncVirtualTableHeight);
+  }
+});
+
+// Redraw Google Charts and re-fit virtualized tables on viewport resize.
 let resizeTimer = null;
 window.addEventListener("resize", () => {
+  syncVirtualTableHeight();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    syncVirtualTableHeight();
     document.querySelectorAll("google-chart").forEach((chart) => {
       if (typeof chart.redraw === "function") {
         chart.redraw();

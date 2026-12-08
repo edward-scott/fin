@@ -215,11 +215,41 @@ import "@google-web-components/google-chart";
 
 setTheme("sap_horizon");
 
-// Redraw Google Charts on viewport resize so they stay crisp inside responsive UI5 cards.
+// Dynamically size the virtualized Transactions table to fill the remaining viewport height
+// without causing page-level vertical overflow, and notify TableVirtualizer when height grows.
+function syncVirtualTableHeight() {
+  const txTable = document.getElementById("tbl-transactions");
+  if (!txTable) return;
+  const rect = txTable.getBoundingClientRect();
+  const topInDoc = rect.top + window.scrollY;
+  // Reserve 16px card body bottom padding + 20px page bottom padding + border/shadow slack.
+  const available = Math.max(420, Math.floor(window.innerHeight - topInDoc - 44));
+  const prev = parseInt(document.documentElement.style.getPropertyValue("--fin-tx-table-height"), 10);
+  if (!prev || Math.abs(available - prev) > 2) {
+    document.documentElement.style.setProperty("--fin-tx-table-height", `${available}px`);
+    const virt = document.getElementById("tx-virtualizer");
+    if (virt && typeof virt._onScroll === "function") {
+      requestAnimationFrame(() => virt._onScroll());
+    }
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  requestAnimationFrame(syncVirtualTableHeight);
+});
+document.addEventListener("datastar-fetch", (e) => {
+  if (e.detail?.type === "finished") {
+    requestAnimationFrame(syncVirtualTableHeight);
+  }
+});
+
+// Redraw Google Charts and re-fit virtualized tables on viewport resize.
 let resizeTimer = null;
 window.addEventListener("resize", () => {
+  syncVirtualTableHeight();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    syncVirtualTableHeight();
     document.querySelectorAll("google-chart").forEach((chart) => {
       if (typeof chart.redraw === "function") {
         chart.redraw();
@@ -262,7 +292,7 @@ body {
 .fin-page {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1rem 1.25rem 3rem;
+  padding: 1rem 1.25rem 1.25rem;
 }
 
 .fin-nav {
@@ -451,11 +481,11 @@ ui5-table-cell .fin-native-select {
 }
 
 .fin-virtual-table {
-  height: 580px;
+  height: var(--fin-tx-table-height, clamp(420px, calc(100dvh - 300px), 2400px));
 }
 
 .fin-virtual-table-dash {
-  height: 460px;
+  height: clamp(420px, 55dvh, 760px);
 }
 
 .fin-virtual-table ui5-table-cell,
@@ -744,7 +774,7 @@ Every Datastar SSE response patches `<div id="app">...</div>` in its entirety. B
       accessible-role="Button"
       icon="list"
       design="{% if data.Signals.Tab == "transactions" %}Emphasized{% else %}Transparent{% endif %}"
-      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 24; @get('/app')">
+      data-on:click="$tab = 'transactions'; $txRangeFirst = 0; $txRangeLast = 32; @get('/app')">
       Transactions ({%d data.TxTotalCount %})
     </ui5-button>
     <ui5-button
@@ -827,21 +857,21 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-from">From Date</ui5-label>
     <input id="filter-from" type="date" class="fin-date-input"
       data-bind="dateFrom"
-      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-to">To Date</ui5-label>
     <input id="filter-to" type="date" class="fin-date-input"
       data-bind="dateTo"
-      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')" />
   </div>
 
   <div class="fin-field">
     <ui5-label for="filter-account">Account</ui5-label>
     <select id="filter-account" class="fin-native-select"
       data-bind="accountId"
-      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
       <option value="0"{% if int64(data.Signals.AccountID) == 0 %} selected{% endif %}>All Accounts</option>
       {% for _, acct := range data.Accounts %}
       <option value="{%dl acct.ID %}"{% if acct.ID == int64(data.Signals.AccountID) %} selected{% endif %}>{%s acct.Name %}</option>
@@ -853,7 +883,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <ui5-label for="filter-category">Category Focus (Subtree)</ui5-label>
     <select id="filter-category" class="fin-native-select"
       data-bind="categoryId"
-      data-on:change="$txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+      data-on:change="$txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
       <option value="0"{% if int64(data.Signals.CategoryID) == 0 %} selected{% endif %}>All Categories (Top-Level)</option>
       {% for _, opt := range data.Report.CategoryOptions %}
       <option value="{%dl opt.ID %}"{% if opt.ID == int64(data.Signals.CategoryID) %} selected{% endif %}>{%s opt.FullPath %}</option>
@@ -867,24 +897,24 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
     <input id="filter-search" type="search" class="fin-native-input"
       placeholder="e.g. Tesco, Octopus..."
       data-bind="search"
-      data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
+      data-on:input__debounce.250ms="$txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')" />
   </div>
   <ui5-checkbox
     id="filter-uncategorized"
     text="Uncategorized only"
     {% if data.Signals.UncategorizedOnly %}checked{% endif %}
-    data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+    data-on:change="$uncategorizedOnly = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
   </ui5-checkbox>
   <ui5-checkbox
     id="filter-transfers"
     text="Show transfers"
     {% if data.Signals.IncludeTransfers %}checked{% endif %}
-    data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+    data-on:change="$includeTransfers = evt.target.checked; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
   </ui5-checkbox>
   {% endif %}
 
   <ui5-button id="btn-reset-filters" accessible-role="Button" design="Transparent" icon="refresh"
-    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 24; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
+    data-on:click="$dateFrom = ''; $dateTo = ''; $accountId = 0; $categoryId = 0; $search = ''; $uncategorizedOnly = false; $includeTransfers = true; $txSortBy = 'date'; $txSortDir = 'desc'; $txRangeFirst = 0; $txRangeLast = 32; $dashRangeFirst = 0; $dashRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); document.getElementById('dash-virtualizer')?.reset(); @get('/app')">
     Reset Filters
   </ui5-button>
 </section>
@@ -1130,7 +1160,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       width="125px"
       interactive
       sort-indicator="{% if data.Signals.TxSortBy == "date" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Date</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
@@ -1140,7 +1170,7 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
       width="120px"
       interactive
       sort-indicator="{% if data.Signals.TxSortBy == "amount" %}{% if data.Signals.TxSortDir == "asc" %}Ascending{% else %}Descending{% endif %}{% else %}None{% endif %}"
-      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Amount</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>

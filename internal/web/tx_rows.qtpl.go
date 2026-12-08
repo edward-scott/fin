@@ -65,7 +65,7 @@ func StreamTxTable(qw422016 *qt422016.Writer, data PageData) {
 	}
 //line internal/web/tx_rows.qtpl:20
 	qw422016.N().S(`"
-      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'date' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'date'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Date</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="190px"><span>Account</span></ui5-table-header-cell>
@@ -95,7 +95,7 @@ func StreamTxTable(qw422016 *qt422016.Writer, data PageData) {
 	}
 //line internal/web/tx_rows.qtpl:30
 	qw422016.N().S(`"
-      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 24; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
+      data-on:header-click="$txSortDir = ($txSortBy === 'amount' && $txSortDir === 'desc') ? 'asc' : 'desc'; $txSortBy = 'amount'; $txRangeFirst = 0; $txRangeLast = 32; document.getElementById('tx-virtualizer')?.reset(); @get('/app')">
       <span>Amount</span>
     </ui5-table-header-cell>
     <ui5-table-header-cell width="280px"><span>Category / Split</span></ui5-table-header-cell>
