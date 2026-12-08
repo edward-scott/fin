@@ -1,4 +1,4 @@
-//line docs/04-Categorization-and-Reporting.md:163
+//line docs/04-Categorization-and-Reporting.md:196
 package report
 
 import (
@@ -190,7 +190,7 @@ func Build(categories []store.Category, transactions []store.Transaction, select
 		}
 	}
 
-//line docs/04-Categorization-and-Reporting.md:455
+//line docs/04-Categorization-and-Reporting.md:488
 		// 1. Category Pie/Donut Chart (supports automatic drill-down into selected parent category)
 		pieRows := [][]any{{"Category", "Cost (£)"}}
 		var pieColors []string
@@ -293,7 +293,7 @@ func Build(categories []store.Category, transactions []store.Transaction, select
 		}
 		monthlyOptsBytes, _ := json.Marshal(monthlyOpts)
 		sum.MonthlyChartOptionsJSON = string(monthlyOptsBytes)
-//line docs/04-Categorization-and-Reporting.md:355
+//line docs/04-Categorization-and-Reporting.md:388
 
 	return sum
 }

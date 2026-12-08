@@ -1,4 +1,4 @@
-//line docs/02-Domain-and-Database.md:436
+//line docs/02-Domain-and-Database.md:444
 package store
 
 import (
@@ -48,7 +48,7 @@ func (s *SQLiteStore) Close() error {
 	return s.db.Close()
 }
 
-//line docs/02-Domain-and-Database.md:497
+//line docs/02-Domain-and-Database.md:505
 func (s *SQLiteStore) SeedDefaultCategories(ctx context.Context) error {
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories`).Scan(&count); err != nil {
@@ -85,7 +85,7 @@ func (s *SQLiteStore) SeedDefaultCategories(ctx context.Context) error {
 	}
 	return nil
 }
-//line docs/02-Domain-and-Database.md:540
+//line docs/02-Domain-and-Database.md:548
 func (s *SQLiteStore) EnsureAccount(ctx context.Context, name, institution, accountRef, currency string) (Account, error) {
 	if currency == "" {
 		currency = "GBP"
@@ -133,7 +133,7 @@ func (s *SQLiteStore) ListAccounts(ctx context.Context) ([]Account, error) {
 	}
 	return out, rows.Err()
 }
-//line docs/02-Domain-and-Database.md:594
+//line docs/02-Domain-and-Database.md:602
 func (s *SQLiteStore) CreateCategory(ctx context.Context, parentID *int64, name, color string) (Category, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -275,7 +275,7 @@ func (s *SQLiteStore) ListCategories(ctx context.Context) ([]Category, error) {
 	}
 	return out, rows.Err()
 }
-//line docs/02-Domain-and-Database.md:744
+//line docs/02-Domain-and-Database.md:756
 func (s *SQLiteStore) InsertTransaction(ctx context.Context, tx Transaction) (int64, bool, error) {
 	var bal sql.NullInt64
 	if tx.BalancePence != nil {
@@ -578,7 +578,7 @@ func (s *SQLiteStore) UpdateTransactionNotes(ctx context.Context, txID int64, no
 	_, err := s.db.ExecContext(ctx, `UPDATE transactions SET notes = ? WHERE id = ?`, strings.TrimSpace(notes), txID)
 	return err
 }
-//line docs/02-Domain-and-Database.md:1053
+//line docs/02-Domain-and-Database.md:1065
 func (s *SQLiteStore) CreateRule(ctx context.Context, r Rule) (Rule, error) {
 	r.Pattern = strings.TrimSpace(r.Pattern)
 	if r.Pattern == "" {

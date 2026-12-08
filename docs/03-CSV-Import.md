@@ -4,6 +4,31 @@
 
 Bank and credit card CSV files are notoriously inconsistent across institutions. In this chapter we build an auto-detecting CSV ingestion pipeline tailored to **Lloyds Bank UK** current accounts, **Barclays Bank UK** current accounts, and **American Express UK** statements, complete with safe deduplication and automatic rule application on import.
 
+### End-to-End Ingestion Pipeline
+
+Every uploaded CSV—regardless of which UK bank or card generated it—flows through the same six-stage pipeline inside `ImportCSV`:
+
+```mermaid
+flowchart LR
+    Raw["Uploaded CSV Stream"] --> BOM["1. Strip UTF-8 BOM & Parse CSV"]
+    BOM --> Detect["2. DetectFormat (Inspect Normalized Headers)"]
+    Detect --> Parse["3. Dialect Parser (Lloyds / Barclays / Amex)"]
+    Parse --> Hash["4. AssignDedupHashes (Occurrence-Indexed SHA-256)"]
+    Hash --> Rules["5. EnsureAccount & Evaluate Compiled Rules"]
+    Rules --> Persist["6. INSERT OR IGNORE + SetTransactionCategory"]
+```
+
+### Cross-Bank Sign Normalization
+
+Because each institution uses a different convention for outflows vs. inflows, each dialect parser normalizes amounts immediately into Fin's universal signed integer-pence model (**positive = spend/outflow**, **negative = credit/income/refund**):
+
+| Institution & CSV Variant | Raw Outflow Example | Raw Inflow Example | Fin `AmountPence` |
+| :--- | :--- | :--- | :--- |
+| **Lloyds Bank UK** (8-column) | `Debit Amount = 86.45` | `Credit Amount = 3200.00` | `+8645` / `-320000` |
+| **Barclays Bank UK** (standard 6-col) | `Amount = -48.90` | `Amount = 250.00` | `+4890` / `-25000` (sign inverted) |
+| **Barclays Bank UK** (split layout) | `Money out = 32.50` | `Money in = 500.00` | `+3250` / `-50000` |
+| **American Express UK** (basic/ext.) | `Amount = 64.80` | `Amount = -412.60` | `+6480` / `-41260` (direct sign) |
+
 ---
 
 ## 3.1 Real-World Quirks of UK Bank & Card CSVs
@@ -43,6 +68,14 @@ Bank and credit card CSV files are notoriously inconsistent across institutions.
 ## 3.2 Deduplication Hashing
 
 We compute deterministic occurrence-indexed SHA-256 hashes over normalized rows before writing them to the store.
+
+Consider a concrete example from our Amex fixture: on `14/02/2026`, the cardholder buys two identical `£3.80` coffees at `PRET A MANGER LONDON`. If we hashed only `(institution, account, date, description, amount)`, the second legitimate coffee would collide with the first and be silently dropped! Instead, `AssignDedupHashes` tracks a per-file occurrence counter `seen[base]`:
+
+- First coffee hashes `amex|amex--51008|2026-02-14|pret a manger london|380|...|#0` → inserted.
+- Second coffee hashes `amex|amex--51008|2026-02-14|pret a manger london|380|...|#1` → inserted.
+- Next week, when the user exports an overlapping "last 30 days" statement containing both coffees again, the file reproduces the exact same `#0` and `#1` hashes, so SQLite's `INSERT OR IGNORE` safely skips both duplicates while importing only the genuinely new rows.
+
+(When an Amex extended export includes a unique per-transaction `Reference`, folding `r.Reference` into the fingerprint makes each entry even more specific.)
 
 ```go internal/importer/dedup.go
 package importer

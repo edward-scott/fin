@@ -1,4 +1,4 @@
-//line docs/02-Domain-and-Database.md:318
+//line docs/02-Domain-and-Database.md:326
 package store
 
 import "context"

@@ -4,17 +4,78 @@
 
 This chapter implements the HTTP server that unites our SQLite store, CSV importer, rule engine, and hierarchical reporter with **Datastar v1** and **Brotli compression**.
 
-Every user interaction follows one simple, unbreakable rule:
+---
 
-> **Mutate on the server → Recompute the entire view model → Regenerate the complete `<div id="app">` HTML → Stream it through Brotli-compressed Datastar SSE.**
+## 5.1 How Datastar Works (A Primer for First-Time Readers)
 
-Because Brotli compresses repetitive HTML markup by an order of magnitude and Datastar's morph engine updates only changed DOM nodes in place, we gain the simplicity of classic server-side page rendering with the responsiveness of a modern web application.
+If you have never used **Datastar** before, think of it as a tiny (~11 KB) hypermedia runtime that replaces the entire client-side SPA stack (React/Vue components, Redux/Zustand stores, client routers, JSON REST serializers, and `fetch()` glue) with **three simple primitives** embedded directly in server-rendered HTML:
+
+1. **Signals (`$name`) — Reactive Client State**:
+   Signals are a flat/nested JSON state tree owned by Datastar in the browser, initialized once via `data-signals__ifmissing='{"tab":"dashboard",...}'` on `<div id="app">`. Unlike an SPA store, signals hold **only lightweight UI state** (active tab, filter inputs, sort direction, open split editor rows, and the current virtualizer row window)—never copies of your database tables! Whenever Datastar sends a request to Go, it **automatically attaches the current signals** (as a URL-encoded `?datastar={...}` query parameter on `@get(...)`, or as a JSON request body on `@post(...)`).
+2. **Declarative `data-*` Attributes — Behavior in HTML**:
+   Instead of writing imperative JavaScript event listeners and `fetch()` calls, HTML elements declare how they react to user input:
+   - `data-bind="search"` keeps an `<input>` or `<select>` two-way bound to the `$search` signal.
+   - `data-on:click="$tab = 'transactions'; @get('/app')"` mutates a signal and asks the Go server to re-render the page.
+   - `data-on:input__debounce.250ms="..."` debounces keystrokes automatically without importing Lodash or writing timer code.
+   - `data-on:range-change="..."` listens to custom Web Component events (here, UI5's `<ui5-table-virtualizer>`) with `evt.detail` available inline.
+   - `data-on:submit__prevent="@post('/import', {contentType: 'form'})"` submits multipart file uploads asynchronously without a full browser navigation.
+   - Automatic **request cancellation**: if a user types rapidly or drags a scrollbar across dozens of rows, Datastar automatically aborts stale in-flight `@get` requests from the same element so out-of-order responses never overwrite newer UI state.
+3. **Server-Sent Events (SSE) & Idiomorph DOM Diffing**:
+   Every Datastar endpoint responds with `Content-Type: text/event-stream` carrying one or both standard Datastar events:
+   - `event: datastar-patch-elements` delivers fresh HTML (either the whole `<div id="app">...</div>` or a targeted component like `<ui5-table id="tbl-transactions">...`). Datastar matches the incoming root `id` against the live page and runs **Idiomorph** to diff and patch only the changed attributes, text nodes, and elements in place—preserving input focus, scroll position, and live Web Component instances.
+   - `event: datastar-patch-signals` pushes authoritative signal updates back from Go to the browser (for example, clearing `$newCatName` after saving a category, or confirming the buffered `$txRangeFirst`/`$txRangeLast` window after scrolling).
+
+### What Actually Crosses the Wire?
+
+When a user clicks the *Uncategorized only* checkbox on the Transactions tab, the browser sends a single `GET` request carrying its JSON signals:
+
+```http
+GET /app?datastar=%7B%22tab%22%3A%22transactions%22%2C%22uncategorizedOnly%22%3Atrue%2C...%7D HTTP/1.1
+Accept-Encoding: br
+Datastar-Request: true
+```
+
+Go decodes those signals with `datastar.ReadSignals(r, &sig)`, queries SQLite, compiles fresh HTML via `quicktemplate`, and replies with a **Brotli-compressed** SSE stream (shown decompressed below):
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Content-Encoding: br
+
+event: datastar-patch-elements
+data: elements <div id="app" data-signals__ifmissing="..."><ui5-shellbar ...>...</ui5-shellbar>...</div>
+
+event: datastar-patch-signals
+data: signals {"tab":"transactions","uncategorizedOnly":true,"txRangeFirst":0,"txRangeLast":32,...}
+```
+
+### Fin's Two-Tier Morph Strategy
+
+Fin combines two complementary Datastar morph patterns so we get **global consistency** for mutations and **O(1) constant DOM performance** for scrolling large ledgers:
+
+```mermaid
+flowchart TB
+    Act["User Interaction in Browser"]
+    Act -->|"Tab switch, filter, sort, split, category/rule edit"| Fat["Full-Page Fat Morph (GET /app or POST /...)"]
+    Act -->|"Scroll virtualized table beyond buffer"| Range["Targeted Range Morph (GET /transactions/range or /dashboard/items/range)"]
+
+    Fat --> Q1["buildPageData(): Tab-aware SQLite queries + report (when needed)"]
+    Q1 --> T1["Render App(data) via quicktemplate (~4.7 KB Brotli)"]
+    T1 --> M1["SSE PatchElements(#app) + PatchSignals(all)"]
+
+    Range --> Q2["Query ONLY buffered LIMIT/OFFSET slice (~24-32 rows)"]
+    Q2 --> T2["Render TxTable(data) or DashItemsTable(data) (~2.5 KB Brotli)"]
+    T2 --> M2["SSE PatchElements(#tbl-transactions) + PatchSignals(range)"]
+```
+
+- **Tier 1 — Full-Page "Fat Morph"**: Every mutation or filter change regenerates the entire `<div id="app">` container via `renderAppSSE`. Because Brotli compresses structured HTML by ~25×–40× (a ~125 KB HTML payload shrinks to ~4.7 KB on the wire) and `quicktemplate` renders it in microseconds, every KPI card, uncategorized badge, category tree, split editor, and Google Chart stays **100% synchronized** with zero manual client-side cache invalidation.
+- **Tier 2 — Targeted Virtualizer Range Morph**: Scrolling through 1,000+ transactions hits `/transactions/range` (or `/dashboard/items/range`), which patches *only* `#tbl-transactions` (or `#tbl-dashboard-items`) and its two range signals—keeping the table's scroll container, `<ui5-table-virtualizer>`, and sticky header untouched while recycling the ~24–32 visible row slots in place.
 
 ---
 
-## 5.1 Brotli HTTP Compression Middleware
+## 5.2 Brotli HTTP Compression Middleware
 
-To guarantee that **every** response—initial full-page `GET /` loads, embedded static assets (`/static/app.js`, `/static/styles.css`), and **Datastar SSE `text/event-stream` responses**—is cleanly Brotli-compressed (`Content-Encoding: br`) and properly finalized with a Brotli end-of-stream block, we wrap the entire HTTP mux in a streaming Brotli middleware backed by `github.com/andybalholm/brotli`.
+To guarantee that **every** response—initial full-page `GET /` loads, embedded static assets (`/static/app.js`, `/static/styles.css`), and **Datastar SSE `text/event-stream` responses**—is cleanly Brotli-compressed (`Content-Encoding: br`) and properly finalized with a Brotli end-of-stream block, we wrap the entire HTTP mux in a streaming Brotli middleware backed by `github.com/andybalholm/brotli` (configured at level `4`, which hits the sweet spot between high compression ratio and sub-millisecond latency).
 
 Why handle SSE Brotli compression in middleware rather than solely inside `datastar.WithCompression`? Because `datastar.ServerSentEventGenerator` is designed for open-ended streams and has no `Close()` method; a short-lived request/response SSE patch would omit the final Brotli EOS frame unless the wrapping `brotli.Writer` is explicitly closed when the handler returns. By implementing `Flush()` on `brotliResponseWriter` (flushing the Brotli encoder first and then the underlying `http.Flusher`) and closing the encoder via `defer bw.Close()`, we get both real-time per-event SSE flushing *and* valid Brotli stream termination for every browser and HTTP client.
 
@@ -99,9 +160,15 @@ func BrotliMiddleware(level int) func(http.Handler) http.Handler {
 
 ---
 
-## 5.2 Datastar Signals & View State
+## 5.3 Datastar Signals & View State
 
-Browser controls such as `<select>` and `<input>` often produce string representations of numbers (`"42"` or `""`). To prevent brittle JSON decoding errors when reading Datastar signals, we define `FlexInt64`, which cleanly unmarshals both JSON numbers (`42`) and JSON strings (`"42"`, `""`).
+Browser controls such as `<select>` and `<input>` often produce string representations of numbers (`"42"` or `""`) when bound via `data-bind`. If Go's `encoding/json` tried to decode `"42"` into a strict `int64`, signal deserialization would fail silently or reject the request. We solve this once with `FlexInt64`, which cleanly unmarshals JSON numbers (`42`), numeric strings (`"42"`), and empty/null values (`""`, `null` → `0`).
+
+Notice how the `Signals` struct acts as a complete, strongly typed contract between browser and server:
+
+- **Navigation & Global Filters**: `Tab`, `DateFrom`, `DateTo`, `AccountID`, `CategoryID`, `Search`, `UncategorizedOnly`, `IncludeTransfers`, `TxSortBy`, `TxSortDir`.
+- **Virtualized Table Windows**: `TxRangeFirst`/`TxRangeLast` (default `[0, 32)`) and `DashRangeFirst`/`DashRangeLast` (default `[0, 24)`). Storing the active window in signals ensures that if the user scrolls to row 900 and clicks *Transfer* or assigns a category, the subsequent full-page morph re-renders the exact slice around row 900 instead of jumping back to row 0! `clampRange` bounds every window to at most `txMaxWindow` (`100`) rows and clamps cleanly if a filter or mutation shrinks the result set.
+- **Transient Form & Editor State**: Category creation/editing (`NewCat*`, `EditCat*`), rule creation (`Rule*`), and the inline multi-category split editor (`SplitTxID`, `SplitRows`). Keeping these in Datastar signals means even adding/removing split lines or opening an inline category edit panel is handled by straightforward Go handlers with zero client-side state machines.
 
 ```go internal/web/state.go
 package web
@@ -311,15 +378,17 @@ type PageData struct {
 
 ---
 
-## 5.3 HTTP Router & Full-Page Morphing Handlers
+## 5.4 HTTP Router & Full-Page / Range Morphing Handlers
 
 All HTTP routes use Go 1.22+'s standard `http.ServeMux` method and path-parameter routing (`POST /transactions/{id}/category`, `POST /categories/{id}/delete`, etc.)—no third-party router dependency needed.
 
-Every handler concludes by calling `s.renderAppSSE(w, r, sig, flash, lastImport)`, which:
-1. Rebuilds the complete `PageData` view model from SQLite.
+Every state-changing handler concludes by calling `s.renderAppSSE(w, r, sig, flash, lastImport)`, which:
+1. Rebuilds the `PageData` view model from SQLite (using tab-aware queries so inactive tabs skip heavy work).
 2. Renders the compiled `quicktemplate` `App(data)` function using pooled byte buffers with zero reflection.
 3. Opens a Datastar SSE stream via `datastar.NewSSE(w, r)` (automatically Brotli-compressed and finalized by `BrotliMiddleware`).
-4. Calls `sse.PatchElements(App(data))` to morph the entire `#app` container in place and `sse.PatchSignals([]byte(data.SignalsJSON))` to keep client signals synchronized.
+4. Calls `sse.PatchElements(App(data))` to morph `#app` in place and `sse.PatchSignals([]byte(data.SignalsJSON))` to keep client signals synchronized.
+
+Meanwhile, the two scroll endpoints (`GET /transactions/range` and `GET /dashboard/items/range`) serve `<ui5-table-virtualizer>` by adding a `±txBufferRows` (`±4`-row) buffer around the requested `[first, last]` viewport range, querying only that slice, and patching `#tbl-transactions` or `#tbl-dashboard-items` in place. That small buffer absorbs gentle wheel scrolling inside the browser at 60 fps with **zero** network requests until the user actually scrolls past the buffered margin.
 
 ```go internal/web/server.go
 package web
@@ -415,7 +484,9 @@ func (s *Server) registerRoutes() {
 <<<web category and rule handlers>>>
 ```
 
-### Building the View Model & Streaming Full-Page Brotli SSE
+### Building the View Model & Streaming Brotli SSE
+
+Look closely at `buildPageData`: on the **Dashboard** and **Categories** tabs, it loads all transactions within the date/account window to compute the full hierarchical report and Google Charts JSON. On the **Transactions**, **Rules**, and **Import** tabs, however, it skips loading the entire ledger and instead computes only `CategoryOptions`, the uncategorized badge count (`CountTransactions`), and (for Transactions) the exact `LIMIT`/`OFFSET` window currently visible in `<ui5-table-virtualizer>`. This tab-aware short-circuit keeps filter toggles, sorting, and inline edits sub-100ms even when the database holds thousands of transactions.
 
 ```go "web view builder and sse renderer"
 func (s *Server) readSignals(r *http.Request) Signals {
@@ -876,6 +947,12 @@ func (s *Server) seedSampleRulesIfEmpty(ctx context.Context) error {
 ```
 
 ### Transaction Categorization, Transfer Toggle & Split Editor Handlers
+
+Notice how cleanly Datastar handles interactive multi-row editing without custom frontend JavaScript:
+
+- Clicking **Split** posts to `/transactions/{id}/split/open`. Go populates `sig.SplitTxID` and pre-fills `sig.SplitRows` (either loading existing allocations or pre-splitting the transaction amount 50/50 to the exact penny) and streams the morphed `#app`—causing the inline Split Editor card to appear right above the ledger.
+- Clicking **Add Split Line** or deleting a row simply mutates `sig.SplitRows` on the server and re-renders.
+- Clicking **Save Split Allocations** parses every amount with `store.ParsePence` (never `float64`), validates that the sum matches `tx.AmountPence` transactionally in SQLite, clears `sig.SplitTxID`/`sig.SplitRows`, and shows a `Positive` or `Negative` `<ui5-message-strip>` flash banner.
 
 ```go "web transaction and split handlers"
 func (s *Server) handleSetTransactionCategory(w http.ResponseWriter, r *http.Request) {

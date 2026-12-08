@@ -1,4 +1,4 @@
-//line docs/04-Categorization-and-Reporting.md:17
+//line docs/04-Categorization-and-Reporting.md:23
 package rules
 
 import (

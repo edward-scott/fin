@@ -11,7 +11,13 @@ Once bank and card statements are imported into SQLite, two domain engines turn 
 
 ## 4.1 Auto-Categorization Rule Engine
 
-Rules are evaluated strictly in ascending `Priority` order (lowest number wins first). Each rule may optionally restrict matching to a single institution (`"lloyds"` or `"amex"`), and may assign a category, flag the transaction as a transfer (`MarkTransfer`), or both.
+Rules are evaluated strictly in ascending `Priority` order (lowest number wins first—first match wins). Each rule may optionally restrict matching to a single institution (`"lloyds"`, `"barclays"`, or `"amex"`), and may assign a category, flag the transaction as a transfer (`MarkTransfer`), or both.
+
+Two practical design choices make rule execution fast and resilient:
+
+- **Compile Once, Evaluate Many**: `Compile()` pre-lowercases keyword patterns and pre-compiles case-insensitive `(?i)` regular expressions into `[]CompiledRule` once before scanning hundreds or thousands of rows (during CSV import or when clicking *Apply Rules Now*).
+- **Graceful Degradation**: Although `ValidatePattern` rejects invalid regular expressions when creating a rule through the UI, `Compile()` also skips any malformed regex safely rather than aborting a bank statement import.
+- **Scoped Transfer Detection**: Restricting a rule by institution prevents accidental false matches—for example, matching `"AMERICAN EXPRESS"` on `"lloyds"` flags the Direct Debit bill payment as a transfer without affecting an unrelated transaction on another card.
 
 ```go internal/rules/engine.go
 package rules
@@ -151,13 +157,40 @@ func ApplyToUncategorized(ctx context.Context, st store.Store) (ApplyStats, erro
 
 ## 4.2 Hierarchical Category Tree & Cost Tabulation
 
-Given the flat slice of categories and the filtered transactions from SQLite, the reporting engine performs three clean passes:
+Given the flat slice of categories and the filtered transactions from SQLite, `report.Build` computes every KPI, tree total, itemized table, and chart payload in a deterministic three-pass pipeline:
 
-1. **Build the category tree**: Link each category to its parent, sort siblings consistently, compute human-readable full paths (`Food > Groceries`), and flatten into a pre-order slice for indented tables and dropdowns.
-2. **Accumulate direct & subtree totals**: Iterate over every non-transfer transaction. Uncategorized transactions feed the `Uncategorized` KPI; categorized (or split) transactions accumulate each allocation directly onto its target category, followed by a post-order recursive roll-up so every parent node reflects `DirectPence + sum(child.SubtreePence)`.
+```mermaid
+flowchart TB
+    In["SQLite Categories + Filtered Transactions (incl. Transfers)"]
+    P1["Pass 1: BuildTree (Link parent_id, sort siblings, build FullPath & FlatTree)"]
+    P2["Pass 2: Accumulate KPIs, Monthly Buckets & Direct Category Totals"]
+    P3["Pass 3: Post-Order DFS Roll-Up (SubtreePence = DirectPence + sum of children)"]
+    P4["Pass 4: CollectSubtreeIDs -> SelectedItems Table & Google Charts JSON"]
+
+    In --> P1 --> P2 --> P3 --> P4
+```
+
+Why does the web server pass **transfer transactions** into `report.Build` even though transfers are excluded from spending? Because `report.Build` tallies them explicitly into `TransfersCount` and `TransfersPence` for the *Transfers Excluded* KPI card before `continue`-ing past them—giving the user transparent confirmation that inter-account card payments were caught and excluded from spending totals and charts.
+
+Look at how the post-order roll-up (`rollupNode`) makes arbitrary tree depths effortless:
+
+```mermaid
+flowchart TD
+    Root["Food (Direct: £0.00 | Subtree: £282.30)"]
+    G["Food > Groceries (Direct: £180.50 | Subtree: £180.50)"]
+    D["Food > Dining Out (Direct: £94.20 | Subtree: £94.20)"]
+    C["Food > Coffee & Snacks (Direct: £7.60 | Subtree: £7.60)"]
+    Root --> G
+    Root --> D
+    Root --> C
+```
+
+1. **Build the category tree (`BuildTree`)**: Link each category to its parent, sort siblings consistently by `(SortOrder, Name)`, compute human-readable full paths (`Food > Groceries`), and flatten into a pre-order slice (`FlatTree` and `CategoryOptions`) for indented tables and dropdowns.
+2. **Accumulate direct & subtree totals**: Iterate over every non-transfer transaction. Uncategorized transactions feed the `Uncategorized` KPI; categorized (or split) transactions accumulate each allocation directly onto its target category (`DirectPence`), followed by `rollupNode`'s post-order recursive roll-up so every parent node reflects `DirectPence + sum(child.SubtreePence)`.
 3. **Tabulate per-item costs & Google Charts JSON**:
-   - Collect every `ItemLine` belonging to the selected category (and all of its descendants), or all categorized line items when no specific category is focused.
-   - Generate the **Category Breakdown Donut Chart** (showing root categories by default, or child sub-categories when the user drills into a parent category) and the **Monthly Spending vs. Credits Column Chart**.
+   - When the user clicks a parent category (such as *Food*) in the Dashboard tree, `CollectSubtreeIDs` gathers the node plus all descendants (`Food`, `Groceries`, `Dining Out`, `Coffee & Snacks`).
+   - `SelectedItems` collects every matching `ItemLine` across that entire subtree, and the **Category Breakdown Donut Chart** automatically zooms in to show the children of the selected category rather than top-level roots.
+   - The **Monthly Spending vs. Credits Column Chart** groups every non-transfer transaction by `YYYY-MM` chronologically, converting integer pence to pounds (`float64(pence) / 100.0`) only at this final JSON serialization boundary.
 
 ```go internal/report/report.go
 package report

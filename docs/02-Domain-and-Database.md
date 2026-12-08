@@ -67,15 +67,23 @@ erDiagram
 
 ### Why a Unified Allocation Table?
 
-A naive schema puts a nullable `category_id` column directly on `transactions`, and later bolts on a separate `transaction_splits` table. That duality forces every reporting query to branch on two different tables.
+A naive schema puts a nullable `category_id` column directly on `transactions`, and later bolts on a separate `transaction_splits` table. That duality forces every reporting query, filter clause, and UI component to branch on two different tables—creating a persistent magnet for subtle double-counting or missing-row bugs.
 
 Instead, we store **every categorization—whether 1-to-1 or split—in `transaction_allocations`**:
 
-1. An **uncategorized** transaction has zero rows in `transaction_allocations`.
-2. A **normally categorized** transaction has one row whose `amount_pence` equals `transactions.amount_pence`.
-3. A **split** transaction has two or more rows whose `amount_pence` values are validated transactionally to sum exactly to `transactions.amount_pence`.
+```mermaid
+flowchart LR
+    Tx["transactions row (e.g. TESCO £86.45 -> 8645 pence)"]
+    Tx -->|"0 rows"| U["Uncategorized (appears in Uncategorized KPI & filter)"]
+    Tx -->|"1 row"| S["Single Category (1 allocation: Groceries = 8645 pence)"]
+    Tx -->|"2+ rows (SUM == 8645)"| M["Split Transaction (Groceries = 6400 + Household = 2245)"]
+```
 
-This unification makes every category roll-up query and itemized breakdown cleanly relational and bug-free.
+1. An **uncategorized** transaction has zero rows in `transaction_allocations` (queried cleanly via `NOT EXISTS`).
+2. A **normally categorized** transaction has one row whose `amount_pence` equals `transactions.amount_pence`.
+3. A **split** transaction has two or more rows whose `amount_pence` values are validated inside a SQL transaction to sum **exactly** to `transactions.amount_pence`.
+
+This unification is also a textbook example of how explicit literate documentation protects an invariant across future edits: any developer or LLM extending Fin reads this rule right beside `schema.sql` and `SetTransactionAllocations` and immediately knows never to add a redundant `transactions.category_id` column.
 
 ---
 
@@ -734,11 +742,15 @@ func (s *SQLiteStore) ListCategories(ctx context.Context) ([]Category, error) {
 }
 ```
 
-### Transactions & Transactional Split Allocations
+### Transactions, Deterministic Windowing & Transactional Split Allocations
 
-`InsertTransaction` uses `INSERT OR IGNORE` on the unique `dedup_hash` column and checks `RowsAffected()` to report whether a row was newly inserted or skipped as a duplicate.
+Several careful SQL design choices keep the Transactions Ledger both fast and exact at scale:
 
-`SetTransactionAllocations` wraps the replace operation in a SQL transaction and enforces the accounting invariant: when one or more allocations are supplied, their `AmountPence` sum must equal `tx.AmountPence` down to the last penny.
+- **Idempotent Deduplicated Inserts**: `InsertTransaction` uses `INSERT OR IGNORE` against the `UNIQUE` `dedup_hash` column and checks `RowsAffected()` to report whether a row was newly inserted (`true`) or silently skipped as a duplicate (`false`).
+- **Shared Dynamic Filter Builder**: Both `CountTransactions` (needed by the virtualized table's `row-count` attribute and the navbar counter) and `ListTransactions` share `buildTransactionWhere`, ensuring total counts and visible slices can never disagree when filtering by date range, account, search string, uncategorized status, transfer visibility, or a category subtree (`EXISTS (...)`).
+- **Deterministic Sort Tiebreakers (`buildTransactionOrderBy`)**: Virtualized scrolling fetches arbitrary `LIMIT` / `OFFSET` windows (for example, `OFFSET 496 LIMIT 26`). If two transactions share the same date or amount without a unique tiebreaker, SQLite is free to permute their relative order between queries—causing rows to flicker, duplicate, or vanish across scroll boundaries. Appending `t.id DESC` (or `t.id ASC` for ascending date) guarantees a strict total order.
+- **Eliminating the N+1 Query Problem (`listAllocationsForTxIDs`)**: Rather than issuing one `SELECT` per transaction to load its category allocations, `ListTransactions` collects the page's transaction IDs and fetches all matching allocations in batched `IN (...)` chunks of 400 IDs (staying comfortably below SQLite's bind-parameter limit).
+- **Atomic Penny-Exact Splits**: `SetTransactionAllocations` verifies that supplied allocations sum to `tx.AmountPence` down to the exact penny, then deletes and re-inserts the transaction's rows inside a single SQL transaction (`BeginTx` / `Commit`) so a failure can never leave a half-split transaction behind.
 
 ```go "sqlite transactions"
 func (s *SQLiteStore) InsertTransaction(ctx context.Context, tx Transaction) (int64, bool, error) {

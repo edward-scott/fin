@@ -2,13 +2,17 @@
 
 # Chapter 7: Application Entry Point & Test Suite
 
-In this final chapter we assemble the executable entry point (`cmd/fin/main.go`) and build a thorough automated test suite verifying every layer of Fin: SQLite persistence and tree cycle safety, Lloyds and Amex CSV parsing and deduplication, hierarchical reporting and Google Charts JSON serialization, Brotli compression, and Datastar SSE full-page morphing.
+In this final chapter we assemble the executable entry point (`cmd/fin/main.go`) and build a thorough automated test suite verifying every layer of Fin: SQLite persistence, deterministic sorting and tree cycle safety, Lloyds, Barclays, and Amex CSV parsing and deduplication, hierarchical reporting and Google Charts JSON serialization, Brotli compression, and Datastar SSE full-page and virtualized-range morphing.
 
 ---
 
 ## 7.1 CLI Entry Point (`cmd/fin/main.go`)
 
-The entry point parses CLI flags, opens the SQLite database, seeds starter categories on a fresh database, and serves the Brotli-compressed HTTP server with graceful `SIGINT`/`SIGTERM` shutdown.
+The entry point is intentionally minimal so Fin operates as a zero-config local binary (`./fin`) or container entrypoint:
+
+1. **Configuration Flags**: `-addr` (default `127.0.0.1:8080` locally, `0.0.0.0:8080` in Docker), `-db` (path to the SQLite database file, default `./fin.db`), and `-samples` (path to the bundled sample CSV fixtures in `./testdata`).
+2. **Idempotent Database Bootstrap**: `store.OpenSQLite` enables WAL mode, foreign-key enforcement, and applies the embedded `schema.sql`. `SeedDefaultCategories` populates a starter hierarchy only on an empty database, leaving existing user categories untouched.
+3. **Hardened HTTP Server & Graceful Shutdown**: Wraps the router in `BrotliMiddleware(4)`, sets `ReadHeaderTimeout: 10 * time.Second` to guard against slow-header stalls, and listens for `SIGINT` / `SIGTERM` to drain in-flight requests cleanly via `httpServer.Shutdown` before closing SQLite.
 
 ```go cmd/fin/main.go
 package main
@@ -485,9 +489,12 @@ func TestTreeRollupAndGoogleChartsJSON(t *testing.T) {
 
 ## 7.5 Web Server, Brotli & Datastar SSE Tests (`internal/web/server_test.go`)
 
-This integration test verifies both core web requirements end-to-end:
-1. Initial `GET /` with `Accept-Encoding: br` returns valid **Brotli-compressed** HTML containing the UI5 shell, `<google-chart>`, and Datastar app container.
-2. Datastar actions (`GET /app`, `POST /categories`, `POST /import`) return **Brotli-compressed** `text/event-stream` responses containing `event: datastar-patch-elements` that regenerate the complete `<div id="app"` shell.
+This end-to-end integration test exercises the real HTTP stack with Go's automatic decompression **disabled** (`DisableCompression: true`) so we explicitly verify `Content-Encoding: br` and valid Brotli end-of-stream termination on every response:
+
+1. Initial `GET /` returns valid **Brotli-compressed** HTML containing `#app` and the `<ui5-shellbar>` UI5 shell.
+2. Datastar actions (`POST /categories`, multipart `POST /import` for both Amex and Barclays CSVs) return **Brotli-compressed** `text/event-stream` responses containing `event: datastar-patch-elements` that regenerate `<div id="app">`.
+3. `GET /app` with Datastar signals (`uncategorizedOnly=true`, `includeTransfers=false`, `txSortBy=amount`, `txSortDir=asc`) verifies filter checkboxes, echoed signals, `<ui5-table-virtualizer>`, and ascending amount ordering.
+4. `GET /transactions/range?first=0&last=2` verifies the targeted virtualizer range endpoint returns a valid `#tbl-transactions` morph with `position="0"`.
 
 ```go internal/web/server_test.go
 package web_test
@@ -668,6 +675,22 @@ func TestBrotliInitialPageAndDatastarFullMorphSSE(t *testing.T) {
 	}
 }
 ```
+
+---
+
+## 7.6 Closing the Loop: Literate Verification in LLM-Assisted Engineering
+
+Each automated test suite in this chapter directly enforces the domain and architectural invariants explained in Chapters 1–6:
+
+| Chapter & Invariant | Automated Guardrail |
+| :--- | :--- |
+| **Ch. 1** — Zero prose/code drift, clean tangling | `make verify-tangle` (deterministic `lmt` run with 0 warnings) |
+| **Ch. 2** — Exact integer-pence parsing, cycle-safe category tree, penny-exact splits, deterministic sorting & windowing | `internal/store/sqlite_test.go` (`TestCurrencyHelpers`, `TestCategoryTreeCycleProtectionAndSplits`) |
+| **Ch. 3** — Lloyds, Barclays (standard + split), & Amex auto-detection, sign normalization, occurrence-indexed dedup | `internal/importer/importer_test.go` (`TestLloydsAndAmexImportWithDeduplicationAndRules`, `TestBarclaysImportStandardAndSplitWithSignInversionAndDedup`) |
+| **Ch. 4** — Recursive subtree roll-up, transfer exclusion, drill-down Google Charts JSON | `internal/report/report_test.go` (`TestTreeRollupAndGoogleChartsJSON`) |
+| **Ch. 5 & 6** — Streaming Brotli EOS framing, Datastar full-page & virtualizer range SSE morphs, compiled `quicktemplate` views | `internal/web/server_test.go` (`TestBrotliInitialPageAndDatastarFullMorphSSE`) + `go tool qtc` + `go vet` + `go test -race` |
+
+When humans and LLMs collaborate inside a literate codebase backed by this verification pipeline, every new capability—from adding Barclays CSV support to migrating templates from `html/template` to `quicktemplate` or switching tables to `<ui5-table-virtualizer>`—lives in one coherent story that can be read like a book, compiled with one command, and trusted to match reality.
 
 ---
 

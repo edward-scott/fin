@@ -1,4 +1,4 @@
-//line docs/07-Application-Entry-and-Tests.md:80
+//line docs/07-Application-Entry-and-Tests.md:84
 package store_test
 
 import (

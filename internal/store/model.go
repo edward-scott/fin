@@ -1,4 +1,4 @@
-//line docs/02-Domain-and-Database.md:87
+//line docs/02-Domain-and-Database.md:95
 package store
 
 import (
@@ -99,7 +99,7 @@ type TransactionFilter struct {
 	Offset            int
 }
 
-//line docs/02-Domain-and-Database.md:195
+//line docs/02-Domain-and-Database.md:203
 // FormatGBP formats integer pence as a British Pound string with thousand separators.
 func FormatGBP(pence int64) string {
 	neg := pence < 0

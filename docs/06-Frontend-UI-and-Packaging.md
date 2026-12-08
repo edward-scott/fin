@@ -2,11 +2,29 @@
 
 # Chapter 6: Frontend UI & Asset Packaging
 
-This chapter implements Fin's browser layer using **UI5 Web Components** (SAP Horizon theme), **Google Chart Web Components** (`<google-chart>`), and **Datastar v1**, packaged with **`esbuild`** and embedded directly into the Go binary via `//go:embed`.
+This chapter implements Fin's browser layer using **UI5 Web Components** (SAP Horizon theme), **Google Chart Web Components** (`<google-chart>`), **Datastar v1**, and compiled **`quicktemplate`** views—packaged with **`esbuild`** and embedded directly into the Go binary via `//go:embed`.
 
 ---
 
-## 6.1 Datastar's Frontend Packaging Approach
+## 6.1 Why UI5 Web Components?
+
+Choosing a UI toolkit for a server-driven hypermedia application (Go + Datastar) is very different from choosing one for a React or Vue SPA. Most popular component libraries (MUI, Ant Design, Chakra, Radix) require a heavyweight JavaScript framework runtime and virtual DOM just to render a button or table. **SAP's open-source UI5 Web Components** (`@ui5/webcomponents`, `@ui5/webcomponents-fiori`, `@ui5/webcomponents-icons`) solve that problem cleanly—and pair remarkably well with both **Datastar** and **LLM-assisted literate programming**:
+
+1. **Framework-Agnostic Standard Custom Elements**: UI5 components are built on W3C Custom Elements and Shadow DOM. They mount, update, and emit standard DOM events directly inside server-rendered HTML (`.qtpl`) without React, Vue, Angular, or client-side hydration pipelines. Datastar morphs `<ui5-button>`, `<ui5-checkbox>`, `<ui5-card>`, and `<ui5-table>` identically to native `<div>` or `<input>` tags.
+2. **Enterprise Financial Polish Out of the Box (SAP Horizon)**: Personal finance applications are dense, data-heavy tools—shell bars, KPI cards, hierarchical trees, sortable tables, semantic status badges, and feedback banners. UI5's **SAP Horizon** design system provides consistent spacing, typography, focus rings, contrast, and semantic palettes (`design="Emphasized"`, `design="Attention"`, `color-scheme="8"`) without hand-crafting thousands of lines of fragile custom CSS.
+3. **Built-In Accessibility (ARIA & Keyboard Navigation)**: Screen-reader landmarks, ARIA roles, keyboard focus traversal, and roving table navigation (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End`—even integrated with virtual scrolling!) ship inside the components rather than being bolted on as an afterthought.
+4. **Shadow DOM Encapsulation & Lean Tree-Shaking**: Each component isolates its internal styling inside Shadow DOM, preventing CSS regressions across views. Because each UI5 component lives in its own ES module (`@ui5/webcomponents/dist/Button.js`, `Table.js`, `TableVirtualizer.js`, etc.), we import **only** the ~19 components and 14 icons Fin uses, and `esbuild` tree-shakes everything else—yielding a minified, Brotli-compressed `app.js` of ~96 KB *including* Datastar.
+5. **High-Scale Data Primitives (`<ui5-table-virtualizer>`)**: Combining `<ui5-table overflow-mode="Scroll">` with `<ui5-table-virtualizer>` brings sticky column headers, direct scrollbar scrubbing across thousands of rows, and **O(1)** constant DOM footprint directly to a server-rendered Go app—without writing a custom virtual scroll engine in JavaScript.
+6. **High Legibility for Humans and LLMs**: In a literate codebase, declarative semantic markup such as:
+   ```html
+   <ui5-table-header-cell interactive sort-indicator="Descending" data-on:header-click="...">
+   ```
+   communicates intent immediately to both a human reader and an LLM—unlike deeply nested utility-class `<div>` soups where layout, state, and semantics blur together.
+7. **One Nuance to Know (and Why It's Documented Right Here)**: Because UI5 components reflect default property values and internal host markers onto DOM attributes (for example, `accessible-role="Button"` or `desktop`), Datastar's DOM morpher would otherwise strip those attributes whenever the server HTML omits them. Documenting this interaction explicitly in our literate chapter—and neutralizing it in 40 lines via `web/src/ui5-bridge.js` below—keeps the entire UI5 + Datastar stack rock-solid.
+
+---
+
+## 6.2 Datastar's Frontend Packaging Approach
 
 Rather than shipping unbundled ES-module import maps that trigger dozens of fragile CDN requests for UI5's internal modules and theme JSON files, we adopt Datastar's recommended packaging workflow:
 
@@ -89,9 +107,21 @@ console.log(`Bundled Fin frontend assets into ${outDir}`);
 
 ---
 
-## 6.2 Client Entrypoint: UI5 Web Components, Google Charts & Datastar
+## 6.3 Client Entrypoint, Datastar–UI5 Bridge & Dynamic Viewport Sizing
 
-We import **only** the UI5 Web Components and icons actually used by Fin so `esbuild` keeps the bundle lean. Because Datastar's "fat morph" removes any DOM attribute on a live element that is absent from the incoming server HTML, we install a small compatibility bridge on `UI5Element.prototype.removeAttribute` in `web/src/ui5-bridge.js`. Because `removeAttribute` is resolved dynamically via the prototype chain (unlike `attributeChangedCallback`, which `customElements.define()` snapshots at registration time), this bridge works reliably even with `esbuild` code-splitting. It preserves UI5's self-reflected default attributes (such as `accessible-role="Button"`, `value-state="None"`, `wrapping-type="Normal"`, `value="on"`) and internal host markers (`desktop`, `ui5-*`, `data-sap-ui-fastnavgroup`, etc.) during morphing—preventing `Button._render()` from crashing on `null` enum values and deadlocking UI5's shared render queue for every component on the page (including `<ui5-checkbox>`). Boolean attributes such as `checked` continue to clear normally so server-driven checkbox updates work seamlessly.
+We import **only** the UI5 Web Components and icons actually used by Fin so `esbuild` keeps the bundle lean.
+
+### Preserving UI5 State During Datastar Morphs (`web/src/ui5-bridge.js`)
+
+Because Datastar's DOM morph removes any attribute on a live element that is absent from the incoming server HTML, we install a small compatibility bridge on `UI5Element.prototype.removeAttribute` in `web/src/ui5-bridge.js`:
+
+- **Why patch `removeAttribute` instead of `attributeChangedCallback`?** Browser `customElements.define()` snapshots `attributeChangedCallback` at component registration time, and `esbuild --splitting` hoists UI5 component definitions into shared chunks that evaluate before `main.js`'s body runs. Intercepting `UI5Element.prototype.removeAttribute` is resolved dynamically via the prototype chain, so it works reliably regardless of chunk ordering.
+- **What it preserves**: UI5's self-reflected default attributes (such as `accessible-role="Button"`, `value-state="None"`, `wrapping-type="Normal"`, `value="on"`) and internal host markers (`desktop`, `ui5-*`, `data-sap-ui-fastnavgroup`, `ui5-table-row-base`, `ui5-table-cell-base`). Without this bridge, removing a non-Boolean reflected attribute sets the corresponding UI5 enum property to `null`, crashing `Button._render()` and deadlocking UI5's shared render queue for every component on the page (including `<ui5-checkbox>`).
+- **What still clears normally**: Boolean attributes such as `checked` bypass restoration so server-driven checkbox updates clear seamlessly.
+
+### Dynamic Viewport Height Sizing (`syncVirtualTableHeight`)
+
+Virtualized tables require a definite CSS height so the inner scroll container knows its viewport size. Rather than hardcoding a fixed pixel height (which leaves wasted whitespace on tall monitors or clips on laptops), `web/src/main.js` measures `#tbl-transactions`'s exact distance from the top of the document and writes the remaining viewport height into the CSS custom property `--fin-tx-table-height` on `document.documentElement` (`<html>`). Because Datastar only morphs `#app` or `#tbl-transactions`—never `<html>`—the computed height persists without flickering across morphs, automatically adapts when the filter bar wraps or the Split Editor opens, and invokes `virt._onScroll()` whenever the window grows taller so `TableVirtualizer` immediately fetches any newly exposed rows.
 
 ```js web/src/ui5-bridge.js
 // Compatibility bridge between Datastar's DOM morph and UI5 Web Components.
@@ -261,7 +291,7 @@ window.addEventListener("resize", () => {
 
 ---
 
-## 6.3 SAP Horizon Layout & Styling
+## 6.4 SAP Horizon Layout & Styling
 
 The stylesheet aligns with SAP Horizon design tokens (clean neutral canvas `#f5f6f7`, crisp elevation cards, tabular financial numerals `font-variant-numeric: tabular-nums`, and color swatches for categories).
 
@@ -690,7 +720,7 @@ ui5-table-cell .fin-native-select {
 
 ---
 
-## 6.4 Embedding Compiled Assets into Go
+## 6.5 Embedding Compiled Assets into Go
 
 `internal/static/static.go` embeds everything `esbuild` writes into `internal/static/dist/` so the resulting `./fin` executable needs zero external static files on disk.
 
@@ -718,9 +748,9 @@ func HTTPFileSystem() http.FileSystem {
 
 ---
 
-## 6.5 Compiled `quicktemplate` Views
+## 6.6 Compiled `quicktemplate` Views
 
-Fin renders HTML using **`quicktemplate`** (`github.com/valyala/quicktemplate`), which compiles `.qtpl` templates into strongly typed, zero-reflection Go code (`*.qtpl.go`) via `go tool qtc -dir internal/web`. Compared to `html/template`, `quicktemplate` renders 50–1,000 transaction rows **45×–75× faster** with ~280× fewer allocations while automatically HTML-escaping every `{%s ... %}` expression.
+Fin renders HTML using **`quicktemplate`** (`github.com/valyala/quicktemplate`), which compiles `.qtpl` templates into strongly typed, zero-reflection Go code (`*.qtpl.go`) via `go tool qtc -dir internal/web`. Compared to Go's standard `html/template`, `quicktemplate` renders 50–1,000 transaction rows **45×–75× faster** with ~280× fewer allocations while automatically HTML-escaping every `{%s ... %}` expression and catching template field typos at Go compile time rather than at runtime.
 
 ### Outer Document Shell (`layout.qtpl`)
 
@@ -1138,6 +1168,35 @@ Displayed on Dashboard and Transactions views so the user can slice reports and 
 ```
 
 ### Virtualized Table Views (`tx_rows.qtpl` & `dash_item_rows.qtpl`)
+
+Both the Transactions Ledger (`TxTable`) and Dashboard Itemized Costs (`DashItemsTable`) use `<ui5-table-virtualizer>` to keep browser DOM size constant regardless of how many thousands of transactions live in SQLite. Here is how UI5's virtualizer, Datastar's morph engine, and Go's SQL `LIMIT`/`OFFSET` window collaborate on scroll:
+
+```mermaid
+sequenceDiagram
+    participant U as User Scroll / Scrub
+    participant V as ui5-table-virtualizer
+    participant D as Datastar (Browser)
+    participant G as Go Server (SQLite + qtc)
+
+    Note over V: Sets #rows height = rowCount * 60px
+    U->>V: Scrolls to row 500 (scrollTop = 30,000px)
+    V->>D: Fires range-change { first: 497, last: 515 }
+    alt Inside already-fetched buffer ($txRangeFirst..$txRangeLast)
+        Note over D: Zero network requests (60fps native scroll)
+    else Outside buffer
+        D->>G: GET /transactions/range?first=497&last=515 (signals)
+        G->>G: Buffer +-4 rows -> SQL LIMIT 26 OFFSET 493
+        G-->>D: SSE PatchElements(#tbl-transactions) + PatchSignals(493, 519)
+        Note over D,V: Recycled #tx-vslot-0..N update position="493..518" in place
+        Note over V: Table updates #spacer transform: translateY(493 * 60px)
+    end
+```
+
+Three subtle engineering details make this work smoothly without glitches:
+
+1. **Recycled Slot IDs (`id="tx-vslot-0"` .. `N`)**: Instead of assigning transaction-specific IDs to `<ui5-table-row>`, each visible slot keeps a stable positional ID while its `position` attribute shifts (`position="493"`, `position="494"`, ...). Datastar's morph reuses the exact same `<ui5-table-row>`, `<ui5-table-cell>`, `<ui5-tag>`, and `<ui5-button>` Shadow DOM elements in place—eliminating expensive Custom Element destroy/recreate churn during fast scrolling.
+2. **Transaction-Keyed `<select>` Controls (`id="tx-cat-{tx.ID}"`)**: Native `<select>` elements track a browser-internal "dirty selection" flag once interacted with. Keying the `<select>` by `tx.ID` ensures Datastar swaps the lightweight native `<select>` cleanly whenever a slot is recycled to a different transaction, while still recycling all surrounding UI5 Web Components.
+3. **Fixed Row Height (`row-height="60"`) & Ellipsis Clipping**: `TableVirtualizer` positions `#spacer` via `firstRow.position * rowHeight`, so every row must have a uniform `60px` height. Applying `.fin-vcell-ellipsis` keeps long descriptions and multi-allocation split summaries neatly clipped to one/two lines inside the ledger while the full breakdown remains editable in the inline Split Editor above the table.
 
 ```html internal/web/tx_rows.qtpl
 {% import (
